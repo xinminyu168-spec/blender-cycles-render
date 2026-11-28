@@ -1,0 +1,92 @@
+name: Android interactive scene APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mobile-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: energy-world-apk
+  cancel-in-progress: false
+jobs:
+  stop_video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel obsolete animation-only jobs
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json,os,urllib.request,urllib.error
+          base=os.environ['GITHUB_API_URL']+'/repos/'+os.environ['GITHUB_REPOSITORY']
+          headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}
+          for path in ['p24-resume.yml','p24-batch-20-59.yml']:
+              url=base+'/actions/workflows/'+path+'/runs?per_page=100'
+              with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=45) as r: runs=json.load(r)['workflow_runs']
+              for run in runs:
+                  if run['status'] in ('queued','in_progress','pending','waiting','requested'):
+                      try:
+                          req=urllib.request.Request(base+'/actions/runs/'+str(run['id'])+'/cancel',headers=headers,method='POST')
+                          with urllib.request.urlopen(req,timeout=45) as r: print('Cancelled obsolete run',run['id'],r.status)
+                      except urllib.error.HTTPError as e: print(run['id'],e.code)
+          PY
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK components
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build offline scene assets and app source
+        shell: bash
+        run: bash mobile/build_android.sh
+      - name: Assemble installable APK
+        run: gradle -p mobile-app --no-daemon assembleDebug
+      - name: Verify APK content and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p deliverable
+          cp mobile-app/app/build/outputs/apk/debug/app-debug.apk deliverable/EnergyWorld-v1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose deliverable/EnergyWorld-v1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging deliverable/EnergyWorld-v1.apk > deliverable/apk_info.txt
+          python - <<'PY'
+          import zipfile,struct,json,hashlib,pathlib
+          p=pathlib.Path('deliverable/EnergyWorld-v1.apk')
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              for n in ['assets/index.html','assets/scene.bundle.js','assets/P20_energy.glb','assets/textures/reflection_env.hdr','assets/local_volumes.json','classes.dex']:
+                  assert n in z.namelist(),n
+              b=z.read('assets/P20_energy.glb')
+              assert b[:4]==b'glTF'
+              length,kind=struct.unpack_from('<II',b,12)
+              g=json.loads(b[20:20+length])
+              q=dict(package='com.xs.energyworld',apk_bytes=p.stat().st_size,apk_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),glb_sha256=hashlib.sha256(b).hexdigest(),nodes=len(g['nodes']),meshes=len(g['meshes']),animation_channels=len(g['animations'][0]['channels']),offline=True,device_visual_test=False)
+              assert q['nodes']==6898 and q['meshes']==840 and q['animation_channels']==7263
+              pathlib.Path('deliverable/build_qa.json').write_text(json.dumps(q,indent=2))
+              print(q)
+          PY
+      - name: Archive installable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: EnergyWorld-Android-APK
+          path: deliverable/
+          if-no-files-found: error
+          retention-days: 30
