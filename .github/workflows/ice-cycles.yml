@@ -1,0 +1,60 @@
+name: ICE 01 physical render validation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ice-cycles.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p logs ice_output
+      - name: Cache verified Blender release
+        id: blender-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-5.0.1-linux-x64
+          key: blender-official-5.0.1-linux-x64-v1
+      - name: Install Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ ! -x blender-5.0.1-linux-x64/blender ]]; then
+            archive=blender-5.0.1-linux-x64.tar.xz
+            base=https://download.blender.org/release/Blender5.0
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/blender-5.0.1.sha256" -o checksums
+            grep -F "$archive" checksums > blender.sha256
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/$archive" -o "$archive" || curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.0/$archive" -o "$archive"
+            sha256sum -c blender.sha256
+            tar -xf "$archive"
+          fi
+          ./blender-5.0.1-linux-x64/blender --version | tee "$GITHUB_WORKSPACE/logs/install.txt"
+          echo "$RUNNER_TEMP/blender-5.0.1-linux-x64" >> "$GITHUB_PATH"
+      - name: Build real geometry and render Cycles still
+        shell: bash
+        run: |
+          set -euo pipefail
+          blender -b --python-exit-code 1 --python tools/ice_storm_cycles.py 2>&1 | tee logs/ice.log
+          python - <<'PY'
+          import struct,pathlib
+          p=pathlib.Path('ice_output/IceStorm_cycles_preview.png')
+          h=p.read_bytes()[:29]
+          assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(960,540) and h[24]==16
+          assert pathlib.Path('ice_output/IceStorm.blend').stat().st_size>10000
+          print('Verified true Cycles PNG and native Blender scene')
+          PY
+      - name: Archive native scene and render
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: IceStorm-physical-preview
+          path: |
+            ice_output/
+            logs/
+          if-no-files-found: error
+          retention-days: 30
