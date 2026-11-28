@@ -1,0 +1,78 @@
+name: Aurora P27 - licensed texture acquisition
+on:
+  push:
+    branches: [aurora-p27-material-fetch]
+    paths: ['.github/workflows/aurora-p27-material-fetch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch original texture files and verify provenance
+        shell: bash
+        run: |
+          python -m pip install Pillow
+          mkdir -p photos
+          python - <<'PY'
+          import json, hashlib, pathlib, urllib.request, time
+          from PIL import Image
+          p=pathlib.Path('photos')
+          meta={}; errors=[]
+          headers={'User-Agent':'AuroraCrown-P27/1.0 (licensed texture acquisition)'}
+          def fetch(url):
+              return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=90)
+          def download(url,name,asset,license,kind,expected=None,sha1=None):
+              dest=p/name; tmp=p/(name+'.part')
+              try:
+                  for n in range(3):
+                      try:
+                          with fetch(url) as r,tmp.open('wb') as w:
+                              while True:
+                                  chunk=r.read(1024*1024)
+                                  if not chunk: break
+                                  w.write(chunk)
+                          break
+                      except Exception:
+                          if n==2: raise
+                          time.sleep(2**n)
+                  with Image.open(tmp) as im:
+                      size=im.size; im.verify()
+                  data=tmp.read_bytes()
+                  if expected and max(size)!=expected: raise ValueError(f'Unexpected dimensions: {size}')
+                  if sha1 and hashlib.sha1(data).hexdigest()!=sha1: raise ValueError('Source hash mismatch')
+                  tmp.replace(dest)
+                  meta[name]={'source':url,'asset':asset,'license':license,'size':list(size),'kind':kind,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
+                  print(name,size,len(data),flush=True)
+              finally:
+                  tmp.unlink(missing_ok=True)
+          for group,asset in [('snow','snow_02'),('rock','rock_01')]:
+              try:
+                  with fetch('https://api.polyhaven.com/files/'+asset) as f: d=json.load(f)
+              except Exception as e:
+                  errors.append(f'{asset}: {e}'); continue
+              for kind,key,res in [('color','diff','8k'),('normal','nor_gl','4k'),('rough','rough','2k')]:
+                  try:
+                      item=d[key][res]; ext='jpg' if 'jpg' in item else 'png'
+                      download(item[ext]['url'],f'{group}_{kind}.{ext}','https://polyhaven.com/a/'+asset,'CC0',kind,int(res[:-1])*1024)
+                  except Exception as e: errors.append(f'{asset}/{kind}: {e}')
+          try:
+              download('https://upload.wikimedia.org/wikipedia/commons/8/81/Ice_Texture.jpg','ice_reference_photo.jpg','https://commons.wikimedia.org/wiki/File:Ice_Texture.jpg','CC0','photographic reference, not a complete PBR set',5000,'6403e007ab9b704b38927da4f740a364d31a920e')
+          except Exception as e: errors.append(f'ice photo: {e}')
+          (p/'provenance.json').write_text(json.dumps(meta,indent=2))
+          (p/'acquisition_report.json').write_text(json.dumps({'downloaded':len(meta),'errors':errors,'all_requested_acquired':not errors,'ice_PBR_complete':False,'release_allowed':False},indent=2))
+          if errors: raise SystemExit('; '.join(errors))
+          PY
+      - name: Upload verified material sources (not an APK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-p27-texture-sources
+          path: photos/
+          if-no-files-found: error
+          retention-days: 14
