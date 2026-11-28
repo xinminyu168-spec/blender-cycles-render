@@ -1,0 +1,58 @@
+name: P24.3 recover first20 MP4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/p24-encode.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  encode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download rendered frames
+        uses: actions/download-artifact@v4
+        with:
+          name: P24-draft-4-19-46142330132
+          run-id: 46142330132
+          github-token: ${{ github.token }}
+          path: input
+      - name: Install video encoder
+        shell: bash
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+      - name: Validate and encode
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p preview
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          p=Path('input/project/renders/draft')
+          files=sorted(p.glob('frame_*.png'))
+          assert [f.name for f in files]==[f'frame_{n:04d}.png' for n in range(20)]
+          for f in files:
+              with f.open('rb') as stream: h=stream.read(29)
+              assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(1280,720) and h[24]==16
+          PY
+          ffmpeg -hide_banner -loglevel error -y -framerate 30 -start_number 0 -i input/project/renders/draft/frame_%04d.png -frames:v 20 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart preview/P24_first20.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate,duration,codec_name,pix_fmt -of json preview/P24_first20.mp4 > preview/video_qa.json
+          python - <<'PY'
+          import json
+          q=json.load(open('preview/video_qa.json'))['streams'][0]
+          assert (q['width'],q['height'],int(q['nb_frames']),q['r_frame_rate'],q['codec_name'],q['pix_fmt'])==(1280,720,20,'30/1','h264','yuv420p')
+          print(q)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: P24-first20-preview
+          path: preview/
+          if-no-files-found: error
+          retention-days: 30
