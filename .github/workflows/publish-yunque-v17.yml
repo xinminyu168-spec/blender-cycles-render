@@ -1,0 +1,31 @@
+name: Publish Yunque V17 scene only
+on:
+  push:
+    branches: [scene-publish-yunque-v17]
+    paths:
+      - 'wind-updates/yunque-v17-parts/**'
+      - '.github/workflows/publish-yunque-v17.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: yunque-v17-scene-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble exact asset and validate
+        run: |
+          set -euo pipefail
+          cat wind-updates/yunque-v17-parts/part-* > /tmp/yunque.zip
+          test "$(stat -c%s /tmp/yunque.zip)" = 7037162
+          unzip -t /tmp/yunque.zip
+          unzip -p /tmp/yunque.zip yunque-v17.glb > /tmp/yunque-v17.glb
+          python3 wind-updates/publish_yunque_v17.py /tmp/yunque-v17.glb
+      - name: Publish verified scene to existing APP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 wind-updates/publish_yunque_v17.py /tmp/yunque-v17.glb --publish
