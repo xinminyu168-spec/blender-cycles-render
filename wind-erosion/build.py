@@ -22,7 +22,7 @@ def mat(name,color,scale):
     t.inputs['Detail'].default_value=5
     grain=n.new('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=65 if name=='Sand' else 24
     l.new(tc.outputs['Object'],grain.inputs['Vector'])
-    fine=n.new('ShaderNodeBump'); fine.inputs['Strength'].default_value=.38; fine.inputs['Distance'].default_value=.035
+    fine=n.new('ShaderNodeBump'); fine.inputs['Strength'].default_value=.38; fine.inputs['Distance'].default_value=.065
     l.new(grain.outputs['Fac'],fine.inputs['Height']); l.new(b.outputs['Normal'],fine.inputs['Normal']); l.new(fine.outputs['Normal'],p.inputs['Normal'])
     tint=n.new('ShaderNodeValToRGB')
     tint.color_ramp.elements[0].color=(*[c*.65 for c in color],1)
@@ -53,11 +53,18 @@ for k in range(8):
         for i in range(S):
             a=i*math.tau/S
             r=(1-.53*z)*(.85+.24*math.sin(a*3+k+z*3)+.045*math.sin(z*38+k)+.09*math.cos(a*7+z*13))
-            v.append((r*math.cos(a)+.15*z*math.sin(k),r*math.sin(a),z*3 + .19*z**5*math.sin(a*3+k)))
+            # Eroded ledges and angular vertical fractures.
+            ledge=.065*math.tanh(5*math.sin(z*53+k*.7))
+            fissure=.12*max(0,math.cos(a*9+k+z*1.8))**12
+            r=max(.12,r+ledge-fissure)
+            v.append((r*math.cos(a)+.15*z*math.sin(k),r*math.sin(a),z*3 + .09*z**5*math.sin(a*3+k)))
     for j in range(R):
         for i in range(S):
             q=j*S+i; w=j*S+(i+1)%S; f.append((q,w,w+S,q+S))
-    f.extend([tuple(reversed(range(S))),tuple(R*S+i for i in range(S))])
+    f.append(tuple(reversed(range(S))))
+    top=len(v)
+    v.append((.15*math.sin(k),0,2.95))
+    for i in range(S): f.append((R*S+i,R*S+(i+1)%S,top))
     o=mesh('Pillar_%02d'%k,v,f,rock); protos.append(o.data); bpy.data.objects.remove(o,do_unlink=True)
 for i in range(115):
     x=random.uniform(-80,80); y=random.uniform(-95,110)
@@ -86,8 +93,8 @@ for k in range(8):
 bpy.ops.object.camera_add(location=(2,-68,8))
 cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_track_quat('-Z','Y').to_euler()
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
-bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=4; sun.data.angle=.035
-sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=3.2; sun.data.angle=.035
+sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.22
 sky=sc.world.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type='MULTIPLE_SCATTERING'; sky.sun_elevation=math.radians(28); sky.sun_rotation=math.radians(130); sky.sun_disc=False
 if hasattr(sky,'dust_density'): sky.dust_density=1.5
 sc.world.node_tree.links.new(sky.outputs['Color'],sc.world.node_tree.nodes['Background'].inputs[0])
