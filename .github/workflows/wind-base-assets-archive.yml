@@ -1,0 +1,52 @@
+name: Preserve Wind base assets for future builds
+on:
+  push:
+    branches: [wind-ui-v3-rc]
+    paths:
+      - '.github/workflows/wind-base-assets-archive.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46245534527
+          name: wind-erosion-46245534527
+          path: wind-assets
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46238067043
+          name: Aurora-P62-Blender-bake
+          path: aurora-assets
+      - name: Archive only exact shipped GLB inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base-assets
+          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" base-assets/wind_mobile.glb
+          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
+          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
+          test -n "$AURORA"
+          cp "$AURORA" base-assets/aurora.glb
+          python3 - <<'PY'
+          import pathlib,struct
+          for p in pathlib.Path("base-assets").glob("*.glb"):
+              with p.open("rb") as f: magic,version,size=struct.unpack("<4sII",f.read(12))
+              assert magic==b"glTF" and version==2 and size==p.stat().st_size
+          PY
+          (cd base-assets && sha256sum *.glb > SHA256SUMS)
+          if gh release view wind-base-assets-v030 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Archive tag already exists; never overwrite immutable inputs."
+            exit 1
+          fi
+          gh release create wind-base-assets-v030 -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Wind V0.30 immutable build inputs" --notes "Exact GLB inputs shipped in V0.30; build archive only, no change to update manifest." base-assets/*
+          mkdir verify
+          gh release download wind-base-assets-v030 -R "$GITHUB_REPOSITORY" -D verify
+          (cd verify && sha256sum -c SHA256SUMS)
