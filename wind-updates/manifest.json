@@ -1,1 +1,12 @@
-{"schema":1,"scenes":[]}
+{
+  "schema": 1,
+  "scenes": [
+    {
+      "name": "云阙·国风悬浮神殿",
+      "file": "云阙.glb",
+      "url": "https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/scene-yunque-v17/yunque-v17.glb",
+      "sha256": "f9b56048fae298ca8adca60273d21b26f3af394c3dc5704328135f85ec8d67ed",
+      "bytes": 28182936
+    }
+  ]
+}
