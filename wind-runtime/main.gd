@@ -187,7 +187,7 @@ func draw_stick():
 	stick.draw_circle(p,74,Color(0.08,0.12,0.15,0.25))
 	stick.draw_arc(p,74,0,TAU,64,Color(1,1,1,0.35),2,true)
 	stick.draw_circle(p+move*60,28,Color(1,1,1,0.38))
-func _physics_process(delta):
+func _physics_process(delta: float):
 	stick.queue_redraw()
 	if not mode:
 		var forward := Vector3(-sin(yaw),0,-cos(yaw))
@@ -203,7 +203,7 @@ func _physics_process(delta):
 			else:
 				player.velocity.y -= 9.8 * delta
 			if player.is_on_floor() and motion.length() > 0.1:
-				var step_motion := motion * delta
+				var step_motion: Vector3 = motion * delta
 				if player.test_move(player.global_transform,step_motion):
 					var raised := player.global_transform
 					raised.origin.y += 0.45
