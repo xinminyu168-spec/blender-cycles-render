@@ -9,6 +9,11 @@ def mat(name,color,scale):
     ramp=n.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*[c*.48 for c in color],1); ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(*[min(c*1.45,1) for c in color],1)
     wave=n.new('ShaderNodeTexWave'); wave.wave_type='BANDS'; wave.bands_direction='Z'; wave.inputs['Scale'].default_value=7; wave.inputs['Distortion'].default_value=5; wave.inputs['Detail'].default_value=4
     l.new(wave.outputs['Color'],ramp.inputs[0]); l.new(ramp.outputs[0],p.inputs['Base Color'])
+    if name=='Sand':
+        l.remove(p.inputs['Base Color'].links[0])
+    else:
+        ramp.color_ramp.elements[0].color=(*[c*.78 for c in color],1)
+        ramp.color_ramp.elements[1].color=(*[min(c*1.16,1) for c in color],1)
     t=n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale
     b=n.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.32; b.inputs['Distance'].default_value=.16
     l.new(t.outputs['Fac'],b.inputs['Height']); l.new(b.outputs['Normal'],p.inputs['Normal'])
@@ -31,8 +36,8 @@ for k in range(8):
         z=j/R
         for i in range(S):
             a=i*math.tau/S
-            r=(1-.53*z)*(.85+.14*math.sin(a*3+k+z*7)+.09*math.sin(z*38+k)+.05*math.cos(a*7+z*13))
-            v.append((r*math.cos(a)+.15*z*math.sin(k),r*math.sin(a),z*3))
+            r=(1-.53*z)*(.85+.24*math.sin(a*3+k+z*3)+.045*math.sin(z*38+k)+.09*math.cos(a*7+z*13))
+            v.append((r*math.cos(a)+.15*z*math.sin(k),r*math.sin(a),z*3 + .19*z**5*math.sin(a*3+k)))
     for j in range(R):
         for i in range(S):
             q=j*S+i; w=j*S+(i+1)%S; f.append((q,w,w+S,q+S))
@@ -56,10 +61,13 @@ cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_tr
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
 bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=3
 sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.42,.55,.72,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.5
+bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
+fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
+fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.012; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
 sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.render.resolution_x=1280; sc.render.resolution_y=720; sc.render.resolution_percentage=100
 bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
 bpy.ops.object.select_all(action='DESELECT')
 for o in sc.objects:
-    if o.type=='MESH': o.select_set(True)
+    if o.type=='MESH' and o.name!='Atmospheric dust': o.select_set(True)
 bpy.ops.export_scene.gltf(filepath='wind-output/wind.glb',use_selection=True)
 sc.render.filepath='wind-output/preview.png'; bpy.ops.render.render(write_still=True)
