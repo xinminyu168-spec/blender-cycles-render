@@ -1,0 +1,61 @@
+import bpy, math, random
+from mathutils import Vector
+random.seed(42)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+def mat(name,color,scale):
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+    n=m.node_tree.nodes; l=m.node_tree.links; p=n.get('Principled BSDF')
+    p.inputs['Base Color'].default_value=(*color,1); p.inputs['Roughness'].default_value=.83
+    t=n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale
+    b=n.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.32; b.inputs['Distance'].default_value=.16
+    l.new(t.outputs['Fac'],b.inputs['Height']); l.new(b.outputs['Normal'],p.inputs['Normal'])
+    return m
+sand=mat('Sand',(.48,.29,.13),18)
+rock=mat('Sandstone',(.36,.19,.09),7)
+def height(x,y): return 1.3*math.sin(x*.065+y*.025)+.65*math.cos(y*.11-x*.035)
+def mesh(name,v,f,m):
+    d=bpy.data.meshes.new(name); d.from_pydata(v,[],f); d.update(); d.materials.append(m)
+    o=bpy.data.objects.new(name,d); bpy.context.collection.objects.link(o); return o
+N=120
+v=[(x*180/N-90,y*240/N-120,height(x*180/N-90,y*240/N-120)) for y in range(N+1) for x in range(N+1)]
+f=[(i,i+1,i+N+2,i+N+1) for y in range(N) for x in range(N) for i in [y*(N+1)+x]]
+mesh('Dunes',v,f,sand)
+protos=[]
+for k in range(8):
+    v=[]; f=[]; R=24; S=24
+    for j in range(R+1):
+        z=j/R
+        for i in range(S):
+            a=i*math.tau/S
+            r=(1-.53*z)*(.85+.14*math.sin(a*3+k+z*7)+.09*math.sin(z*38+k)+.05*math.cos(a*7+z*13))
+            v.append((r*math.cos(a)+.15*z*math.sin(k),r*math.sin(a),z*3))
+    for j in range(R):
+        for i in range(S):
+            q=j*S+i; w=j*S+(i+1)%S; f.append((q,w,w+S,q+S))
+    f.extend([tuple(reversed(range(S))),tuple(R*S+i for i in range(S))])
+    o=mesh('Pillar_%02d'%k,v,f,rock); protos.append(o.data); bpy.data.objects.remove(o,do_unlink=True)
+for i in range(115):
+    x=random.uniform(-80,80); y=random.uniform(-95,110)
+    if abs(x)<8: x+=15 if x>=0 else -15
+    o=bpy.data.objects.new('Rock_%03d'%i,protos[i%8]); bpy.context.collection.objects.link(o)
+    o.location=(x,y,height(x,y)-.2); s=random.uniform(1.1,4); o.scale=(s,s,s*random.uniform(.8,1.8)); o.rotation_euler.z=random.random()*math.tau
+for k in range(8):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1)
+    o=bpy.context.object; o.data.materials.append(rock)
+    d=o.data
+    for j in range(250):
+        x=random.uniform(-85,85); y=random.uniform(-110,110); s=random.uniform(.12,.65)
+        p=bpy.data.objects.new('Debris',d); bpy.context.collection.objects.link(p); p.location=(x,y,height(x,y)); p.scale=(s,s*.7,s*.45)
+    bpy.data.objects.remove(o,do_unlink=True)
+bpy.ops.object.camera_add(location=(2,-68,8))
+cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_track_quat('-Z','Y').to_euler()
+sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
+bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=3
+sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.42,.55,.72,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.5
+sc.render.engine='CYCLES'; sc.cycles.samples=16; sc.render.resolution_x=960; sc.render.resolution_y=540; sc.render.resolution_percentage=100
+bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
+bpy.ops.object.select_all(action='DESELECT')
+for o in sc.objects:
+    if o.type=='MESH': o.select_set(True)
+bpy.ops.export_scene.gltf(filepath='wind-output/wind.glb',use_selection=True)
+sc.render.filepath='wind-output/preview.png'; bpy.ops.render.render(write_still=True)
