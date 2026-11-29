@@ -62,7 +62,7 @@ func check():
 		busy = false
 		return
 	if not system_update.is_empty():
-		show_client_update(system_update)
+		show_client_update(system_update, pending)
 		return
 	if pending.is_empty():
 		status.text = "已是最新"
@@ -123,12 +123,12 @@ func install(items: Array):
 	status.text = "更新完成"
 	busy = false
 
-func show_client_update(release: Dictionary):
+func show_client_update(release: Dictionary, pending: Array):
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "发现游戏系统更新"
 	dialog.dialog_text = "新版本：" + str(release.get("version_name","")) + "\n" + str(release.get("notes","")) + "\n确认后在应用内下载并校验新版。请勿卸载旧版。"
 	dialog.ok_button_text = "下载新版"
-	dialog.cancel_button_text = "稍后"
+	dialog.cancel_button_text = "仅更新场景" if not pending.is_empty() else "稍后"
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
@@ -136,8 +136,11 @@ func show_client_update(release: Dictionary):
 	)
 	dialog.canceled.connect(func():
 		dialog.queue_free()
-		busy = false
-		status.text = "检查更新"
+		if not pending.is_empty():
+			install(pending)
+		else:
+			busy = false
+			status.text = "检查更新"
 	)
 	dialog.popup_centered()
 
