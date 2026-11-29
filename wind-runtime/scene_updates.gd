@@ -150,6 +150,7 @@ func download_client(release: Dictionary):
 	if FileAccess.file_exists(dest) and FileAccess.get_sha256(dest) == str(release.sha256):
 		status.text = "系统包已缓存"
 		busy = false
+		offer_install(dest)
 		return
 	var response := await request(str(release.url),temp)
 	var file := FileAccess.open(temp,FileAccess.READ)
@@ -169,9 +170,20 @@ func download_client(release: Dictionary):
 		return
 	status.text = "系统包已下载"
 	busy = false
-	var notice := AcceptDialog.new()
+	offer_install(dest)
+
+func offer_install(dest: String):
+	var notice := ConfirmationDialog.new()
 	notice.title = "系统更新包已校验"
-	notice.dialog_text = "安装包已保存，但当前引擎尚未接入系统安装器。请勿卸载旧版。"
+	notice.dialog_text = "安装包已校验，确认后请求系统覆盖安装。请勿卸载旧版。"
 	add_child(notice)
-	notice.confirmed.connect(notice.queue_free)
+	notice.confirmed.connect(func():
+		if Engine.has_singleton("UpdateInstaller"):
+			var result = Engine.get_singleton("UpdateInstaller").installApk(ProjectSettings.globalize_path(dest))
+			status.text = str(result)
+		else:
+			status.text = "安装桥接不可用"
+		notice.queue_free()
+	)
+	notice.canceled.connect(notice.queue_free)
 	notice.popup_centered()
