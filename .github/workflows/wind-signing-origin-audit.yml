@@ -1,0 +1,41 @@
+name: Audit installed Wind APK origin
+on:
+  push:
+    branches: [wind-signing-origin-audit]
+    paths: ['.github/workflows/wind-signing-origin-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46273355478
+          name: wind-android
+          path: historical
+      - name: Check archive inventory and certificate
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,hashlib,json
+          b=json.load(open('wind-updates/installed-baseline.json'))
+          root=pathlib.Path('historical')
+          files=[p for p in root.rglob('*') if p.is_file()]
+          print('Archive file types:',sorted(set(p.suffix for p in files)))
+          print('Key store files present:',sum(p.suffix.lower() in ('.jks','.keystore','.p12','.pfx') for p in files))
+          for p in files:
+              if p.suffix.lower()=='.apk':
+                  h=hashlib.file_digest(p.open('rb'),'sha256').hexdigest()
+                  print(p.name,p.stat().st_size,h,'EXACT_INSTALLED_APK_MATCH' if h==b['installed_apk_sha256'] else 'different APK')
+          PY
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          test -x "$SIGNER"
+          find historical -name '*.apk' -print0 | while IFS= read -r -d '' p; do
+            echo "Verifying $(basename "$p")"
+            "$SIGNER" verify --verbose --print-certs "$p"
+          done
