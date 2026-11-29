@@ -1,0 +1,42 @@
+name: Godot Android official template bootstrap
+on:
+  push:
+    branches: [lightweave-engine-lab]
+    paths: ['.github/workflows/lightweave-android-bootstrap.yml']
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Obtain official prebuilt Android export template
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 2 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o templates.tpz
+          unzip -j templates.tpz 'templates/android_release.apk' -d out
+          cd out
+          sha256sum android_release.apk > SHA256SUMS
+          split -b 20M -d -a 2 android_release.apk android_release.part
+          rm android_release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot441-android-template
+          path: out/
+          compression-level: 0
+          retention-days: 7
+      - name: Export SDK tooling
+        run: |
+          set -euxo pipefail
+          mkdir -p sdk
+          cp -a "$ANDROID_HOME/platform-tools" sdk/
+          mkdir -p sdk/build-tools
+          p="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          cp -a "$p" sdk/build-tools/
+          tar czf sdk-tools.tar.gz sdk/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-sdk-tools
+          path: sdk-tools.tar.gz
+          compression-level: 0
+          retention-days: 7
