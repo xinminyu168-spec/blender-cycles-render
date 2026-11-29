@@ -104,10 +104,14 @@ jobs:
           unzip -q ~/.local/share/godot/export_templates/4.4.1.stable/android_source.zip -d wind-runtime/android/build
           B=wind-runtime/android/build
           test -f "$B/build.gradle"
-          mkdir -p "$B/src/main/java/com/xs/winderosion/update" "$B/src/main/res/xml"
-          cp wind-runtime/native-installer/UpdateInstaller.java "$B/src/main/java/com/xs/winderosion/update/"
-          cp wind-runtime/native-installer/res/xml/update_paths.xml "$B/src/main/res/xml/"
-          python3 wind-runtime/native-installer/merge_manifest.py "$B/src/main/AndroidManifest.xml"
+          find "$B" -name AndroidManifest.xml -print
+          M="$(find "$B" -maxdepth 4 -name AndroidManifest.xml -not -path "*/test/*" -print -quit)"
+          test -n "$M"
+          D="$(dirname "$M")"
+          mkdir -p "$D/java/com/xs/winderosion/update" "$D/res/xml"
+          cp wind-runtime/native-installer/UpdateInstaller.java "$D/java/com/xs/winderosion/update/"
+          cp wind-runtime/native-installer/res/xml/update_paths.xml "$D/res/xml/"
+          python3 wind-runtime/native-installer/merge_manifest.py "$M"
           chmod +x "$B/gradlew"
           sed -i 's|gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|' wind-runtime/export_presets.cfg
           printf '4.4.1.stable\n' > wind-runtime/android/.build_version
