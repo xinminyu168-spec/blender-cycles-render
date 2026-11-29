@@ -14,17 +14,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46245534527
-          name: wind-erosion-46245534527
-          path: wind-assets
       - name: Prepare real scene and engine
         run: |
           set -euo pipefail
           mkdir -p wind-runtime/assets
-          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
+          curl -fL --retry 3 https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/wind-runtime-baseline-assets-v1/wind_mobile.glb -o wind-runtime/assets/wind_mobile.glb
+          echo 'b901913ec34b40e4a47d460670c9a7d17f9554b5365acc2187fa7fe92460b3c4  wind-runtime/assets/wind_mobile.glb' | sha256sum -c -
+          curl -fL --retry 3 https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/wind-runtime-baseline-assets-v1/aurora.glb -o wind-runtime/assets/aurora.glb
+          echo '4de109a17b972aaee5938ec400bd02d485d83f2f4e3b8d6c3f3779c6b0154368  wind-runtime/assets/aurora.glb' | sha256sum -c -
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot

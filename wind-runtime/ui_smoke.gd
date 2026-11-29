@@ -73,5 +73,36 @@ func run():
 	saved.load("user://scene_labels.cfg")
 	if not verify(saved.get_value("aliases",app.paths[0],"") == "测试场景","alias persists"):
 		return
+	app.scene_library.selected_id = 0
+	app.scene_library.show_rename()
+	if not verify(app.scene_library.editing_id == 0 and app.scene_library.edit_row.visible,"inline rename opens"):
+		return
+	app.scene_library.edit_name.text = " "
+	app.scene_library.save_inline_rename()
+	if not verify(app.scene_library.editing_id == 0 and app.scene_library.edit_error.visible,"invalid rename stays open"):
+		return
+	app.scene_library.edit_name.text = "风境收藏"
+	app.scene_library.save_inline_rename()
+	if not verify(app.scene_library.editing_id == -1 and app.scene_library.display_name(0) == "风境收藏","inline rename saves"):
+		return
+	if not verify(app.scene_library.toggle_favorite(0) and app.scene_library.is_favorite(0),"favorite saved"):
+		return
+	app.scene_library.favorite_filter.button_pressed = true
+	if not verify(app.scene_library.list.item_count == 1,"favorite filter"):
+		return
+	saved.load("user://scene_labels.cfg")
+	if not verify(saved.get_value("favorites",app.paths[0],false),"favorite persists"):
+		return
+	if not verify(app.scene_library.toggle_favorite(0) and app.scene_library.list.item_count == 0,"unfavorite updates list"):
+		return
+	app.scene_library.favorite_filter.button_pressed = false
+	app.scene_library.selected_id = 0
+	app.scene_library.refresh_list()
+	app.scene_library.hold_index = 7
+	app.scene_library.hold_id = 0
+	app.scene_library.on_hold_timeout()
+	if not verify(app.scene_library.editing_id == 0 and app.scene_library.hold_fired,"long press opens inline rename"):
+		return
+	app.scene_library.cancel_inline_rename()
 	print("UI_SMOKE_ALL_PASS")
 	quit(0)
