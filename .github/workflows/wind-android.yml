@@ -98,6 +98,11 @@ jobs:
           godot --headless --verbose --path /tmp/wind-smoke --export-debug Android "$PWD/wind-apk/smoke.apk" 2>&1 | tee wind-apk/smoke.log
           test -s wind-apk/smoke.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/smoke.apk
+      - name: Synchronize runtime version
+        run: |
+          CODE=$(sed -n 's/^version\/code=//p' wind-runtime/export_presets.cfg)
+          test -n "$CODE"
+          sed -i "/^\[application\]/a config/version_code=$CODE" wind-runtime/project.godot
       - name: Import and export
         run: |
           set -o pipefail
