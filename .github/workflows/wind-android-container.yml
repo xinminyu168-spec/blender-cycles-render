@@ -1,0 +1,49 @@
+name: Wind Android Container
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/wind-android-container.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46244279378
+          name: wind-erosion-46244279378
+          path: wind-assets
+      - name: Configure and export
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir -p wind-runtime/assets wind-apk "$HOME/.local/share/godot" "$HOME/.config/godot"
+          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
+          if [ ! -d "$HOME/.local/share/godot/export_templates" ]; then
+            cp -a /root/.local/share/godot/export_templates "$HOME/.local/share/godot/"
+          fi
+          if [ -f /root/.config/godot/editor_settings-4.4.tres ] && [ "$HOME" != /root ]; then
+            cp /root/.config/godot/editor_settings-4.4.tres "$HOME/.config/godot/"
+          fi
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          godot --version
+          godot --headless --path wind-runtime --editor --import 2>&1 | tee wind-apk/import.log
+          godot --headless --verbose --path wind-runtime --export-debug Android "$PWD/wind-apk/wind.apk" 2>&1 | tee wind-apk/export.log
+          test -s wind-apk/wind.apk
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify wind-apk/wind.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wind-android-container
+          path: wind-apk/
