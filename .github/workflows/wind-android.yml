@@ -98,6 +98,19 @@ jobs:
           godot --headless --verbose --path /tmp/wind-smoke --export-debug Android "$PWD/wind-apk/smoke.apk" 2>&1 | tee wind-apk/smoke.log
           test -s wind-apk/smoke.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/smoke.apk
+      - name: Integrate native installer into Android template
+        run: |
+          mkdir -p wind-runtime/android/build
+          unzip -q ~/.local/share/godot/export_templates/4.4.1.stable/android_source.zip -d wind-runtime/android/build
+          B=wind-runtime/android/build
+          test -f "$B/build.gradle"
+          mkdir -p "$B/src/main/java/com/xs/winderosion/update" "$B/src/main/res/xml"
+          cp wind-runtime/native-installer/UpdateInstaller.java "$B/src/main/java/com/xs/winderosion/update/"
+          cp wind-runtime/native-installer/res/xml/update_paths.xml "$B/src/main/res/xml/"
+          python3 wind-runtime/native-installer/merge_manifest.py "$B/src/main/AndroidManifest.xml"
+          chmod +x "$B/gradlew"
+          sed -i 's|gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|' wind-runtime/export_presets.cfg
+          printf '4.4.1.stable\n' > wind-runtime/android/.build_version
       - name: Synchronize runtime version
         run: |
           CODE=$(sed -n 's/^version\/code=//p' wind-runtime/export_presets.cfg)
