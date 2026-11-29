@@ -33,6 +33,23 @@ def mat(name,color,scale):
     else:
         mix=n.new('ShaderNodeMixRGB'); mix.blend_type='MIX'; mix.inputs[0].default_value=.65
         l.new(ramp.outputs[0],mix.inputs[1]); l.new(tint.outputs[0],mix.inputs[2]); l.new(mix.outputs[0],p.inputs['Base Color'])
+    # P11: spatially varying roughness and directional micro-relief.
+    rough=n.new('ShaderNodeMapRange')
+    rough.inputs['To Min'].default_value=.66 if name=='Sand' else .57
+    rough.inputs['To Max'].default_value=.94
+    l.new(t.outputs['Fac'],rough.inputs['Value'])
+    l.new(rough.outputs['Result'],p.inputs['Roughness'])
+    if name=='Sand':
+        ripple=n.new('ShaderNodeTexWave'); ripple.wave_type='BANDS'; ripple.bands_direction='X'
+        ripple.inputs['Scale'].default_value=8
+        ripple.inputs['Distortion'].default_value=3
+        ripple.inputs['Detail'].default_value=3
+        l.new(tc.outputs['Object'],ripple.inputs['Vector'])
+        relief=n.new('ShaderNodeBump'); relief.inputs['Strength'].default_value=.24
+        relief.inputs['Distance'].default_value=.035
+        l.new(ripple.outputs['Fac'],relief.inputs['Height'])
+        l.new(fine.outputs['Normal'],relief.inputs['Normal'])
+        l.new(relief.outputs['Normal'],p.inputs['Normal'])
     return m
 sand=mat('Sand',(.48,.29,.13),18)
 rock=mat('Sandstone',(.36,.19,.09),7)
