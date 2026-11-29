@@ -30,7 +30,19 @@ jobs:
             exit 1
           fi
           EXPECTED=$(python3 -c 'import json; print(json.load(open("wind-updates/installed-baseline.json"))["certificate_sha256"])')
-          printf '%s' "$EXPECTED" | grep -Eq '^[a-f0-9]{64}
+          printf '%s' "$EXPECTED" | grep -Eq '^[a-f0-9]{64}$'
+          umask 077
+          KEY=$(mktemp)
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > "$KEY"
+          ACTUAL=$(keytool -exportcert -keystore "$KEY" -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::SIGNING_KEY_MISMATCH: supplied certificate differs from installed APP baseline."
+            exit 1
+          fi
+          echo "WIND_CERT_SHA256=$EXPECTED" >> "$GITHUB_ENV"
+          echo "Original certificate fingerprint matched; APK verification still required."
+      - uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: 46245534527
@@ -164,149 +176,3 @@ jobs:
           name: wind-android
           path: wind-apk/
           if-no-files-found: warn
-
-          umask 077
-          KEY=$(mktemp)
-          trap 'rm -f "$KEY"' EXIT
-          printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > "$KEY"
-          ACTUAL=$(keytool -exportcert -keystore "$KEY" -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::SIGNING_KEY_MISMATCH: supplied certificate differs from installed APP baseline."
-            exit 1
-          fi
-          echo "WIND_CERT_SHA256=$EXPECTED" >> "$GITHUB_ENV"
-          echo "Original certificate fingerprint matched; APK verification still required."
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46245534527
-          name: wind-erosion-46245534527
-          path: wind-assets
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46238067043
-          name: Aurora-P62-Blender-bake
-          path: aurora-assets
-      - name: Prepare assets
-        run: |
-          mkdir -p wind-runtime/assets wind-apk
-          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
-          test -s wind-runtime/assets/wind_mobile.glb
-          find aurora-assets -type f
-          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
-          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
-          test -n "$AURORA"
-          cp "$AURORA" wind-runtime/assets/aurora.glb
-      - name: Install Godot and matching templates
-        run: |
-          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          sudo install /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
-          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o /tmp/templates.zip
-          unzip -q /tmp/templates.zip -d /tmp/godot-templates
-          mkdir -p ~/.local/share/godot/export_templates
-          mv /tmp/godot-templates/templates ~/.local/share/godot/export_templates/4.4.1.stable
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
-      - name: Configure Android SDK and signing
-        env:
-          WIND_KEYSTORE_B64: ${{ secrets.WIND_KEYSTORE_B64 }}
-          WIND_KEYSTORE_PASSWORD: ${{ secrets.WIND_KEYSTORE_PASSWORD }}
-          WIND_KEY_ALIAS: ${{ secrets.WIND_KEY_ALIAS }}
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          if ! printf "%s" "$WIND_CERT_SHA256" | grep -Eq "^[a-fA-F0-9]{64}$"; then
-            echo "::error::Set WIND_CERT_SHA256 to the verified installed APP certificate fingerprint (64 hex digits)."
-            exit 1
-          fi
-          mkdir -p ~/.android ~/.config/godot
-          if [ -n "$WIND_KEYSTORE_B64" ]; then
-            test -n "$WIND_KEYSTORE_PASSWORD"
-            test -n "$WIND_KEY_ALIAS"
-            printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            keytool -list -keystore ~/.android/debug.keystore -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" >/dev/null
-          else
-            echo "::error::Original permanent signing key unavailable. Never generate a replacement key in CI."
-            exit 1
-          fi
-          printf '[gd_resource type="EditorSettings" load_steps=1 format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "%s"\nexport/android/debug_keystore_pass = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" "$WIND_KEY_ALIAS" "$WIND_KEYSTORE_PASSWORD" > ~/.config/godot/editor_settings-4.4.tres
-          cp ~/.config/godot/editor_settings-4.4.tres ~/.config/godot/editor_settings-4.4.1.tres
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          sed -i "s|^keystore/debug=.*|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|^keystore/debug_user=.*|keystore/debug_user=\"\"|;s|^keystore/debug_password=.*|keystore/debug_password=\"\"|" wind-runtime/export_presets.cfg
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$WIND_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$WIND_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-      - name: Preflight toolchain
-        run: |
-          godot --version
-          java -version
-          test -s ~/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -s ~/.android/debug.keystore
-          test -s ~/.config/godot/editor_settings-4.4.tres
-          adb start-server
-      - name: Minimal Android export smoke test
-        run: |
-          set -o pipefail
-          mkdir -p /tmp/wind-smoke
-          printf 'config_version=5\n[application]\nconfig/name="Smoke"\nrun/main_scene="res://main.tscn"\n[rendering]\nrenderer/rendering_method="mobile"\ntextures/vram_compression/import_etc2_astc=true\n' > /tmp/wind-smoke/project.godot
-          printf '[gd_scene format=3]\n[node name="Smoke" type="Node3D"]\n' > /tmp/wind-smoke/main.tscn
-          cp wind-runtime/export_presets.cfg /tmp/wind-smoke/
-          godot --headless --path /tmp/wind-smoke --editor --import
-          godot --headless --verbose --path /tmp/wind-smoke --export-debug Android "$PWD/wind-apk/smoke.apk" 2>&1 | tee wind-apk/smoke.log
-          test -s wind-apk/smoke.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/smoke.apk
-      - name: Integrate native installer into Android template
-        run: |
-          mkdir -p wind-runtime/android/build
-          unzip -q ~/.local/share/godot/export_templates/4.4.1.stable/android_source.zip -d wind-runtime/android/build
-          B=wind-runtime/android/build
-          test -f "$B/build.gradle"
-          test -f "$B/AndroidManifest.xml"
-          mkdir -p "$B/src/com/xs/winderosion/update" "$B/res/xml"
-          cp wind-runtime/native-installer/*.java "$B/src/com/xs/winderosion/update/"
-          cp wind-runtime/native-installer/res/xml/update_paths.xml "$B/res/xml/"
-          python3 wind-runtime/native-installer/merge_manifest.py "$B/AndroidManifest.xml"
-          chmod +x "$B/gradlew"
-          sed -i 's|gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|' wind-runtime/export_presets.cfg
-          printf '4.4.1.stable\n' > wind-runtime/android/.build_version
-      - name: Synchronize runtime version
-        run: |
-          CODE=$(sed -n 's/^version\/code=//p' wind-runtime/export_presets.cfg)
-          test -n "$CODE"
-          sed -i "/^\[application\]/a config/version_code=$CODE" wind-runtime/project.godot
-      - name: Import and export
-        env:
-        run: |
-          set -o pipefail
-          godot --headless --path wind-runtime --editor --import 2>&1 | tee wind-apk/import.log
-          godot --headless --verbose --path wind-runtime --export-debug Android "$PWD/wind-apk/wind.apk" 2>&1 | tee wind-apk/export.log
-          test -s wind-apk/wind.apk
-          if grep -E "SCRIPT ERROR:|Parse Error:" wind-apk/import.log wind-apk/export.log; then exit 1; fi
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs wind-apk/wind.apk | tee wind-apk/signing-report.txt
-          ACTUAL=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' wind-apk/signing-report.txt | tr '[:upper:]' '[:lower:]')
-          EXPECTED=$(printf '%s' "$WIND_CERT_SHA256" | tr '[:upper:]' '[:lower:]')
-          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' wind-apk/signing-report.txt)" -eq 1
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::APK certificate differs from original installed APP."
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging wind-apk/wind.apk > wind-apk/package-report.txt
-          grep -F "package: name='com.xs.winderosion'" wind-apk/package-report.txt
-          CODE=$(sed -n 's/^version\/code=//p' wind-runtime/export_presets.cfg)
-          grep -F "versionCode='$CODE'" wind-apk/package-report.txt
-          test "$CODE" -gt 1
-      - name: Verify native update components
-        run: |
-          A="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          "$A" dump xmltree wind-apk/wind.apk AndroidManifest.xml > wind-apk/manifest-report.txt
-          grep -F "com.xs.winderosion.update.UpdateFileProvider" wind-apk/manifest-report.txt
-          grep -F "org.godotengine.plugin.v2.UpdateInstaller" wind-apk/manifest-report.txt
-          grep -F "android.permission.REQUEST_INSTALL_PACKAGES" wind-apk/manifest-report.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: wind-android
-          path: wind-apk/
