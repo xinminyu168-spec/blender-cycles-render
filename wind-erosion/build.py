@@ -7,20 +7,20 @@ def mat(name,color,scale):
     n=m.node_tree.nodes; l=m.node_tree.links; p=n.get('Principled BSDF')
     p.inputs['Base Color'].default_value=(*color,1); p.inputs['Roughness'].default_value=.83
     ramp=n.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*[c*.48 for c in color],1); ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(*[min(c*1.45,1) for c in color],1)
-    wave=n.new('ShaderNodeTexWave'); wave.wave_type='BANDS'; wave.bands_direction='Z'; wave.inputs['Scale'].default_value=7; wave.inputs['Distortion'].default_value=5; wave.inputs['Detail'].default_value=4
+    wave=n.new('ShaderNodeTexWave'); wave.wave_type='BANDS'; wave.bands_direction='Z'; wave.inputs['Scale'].default_value=13; wave.inputs['Distortion'].default_value=5; wave.inputs['Detail'].default_value=4
     l.new(wave.outputs['Color'],ramp.inputs[0]); l.new(ramp.outputs[0],p.inputs['Base Color'])
     if name=='Sand':
         l.remove(p.inputs['Base Color'].links[0])
     else:
-        ramp.color_ramp.elements[0].color=(*[c*.78 for c in color],1)
-        ramp.color_ramp.elements[1].color=(*[min(c*1.16,1) for c in color],1)
+        ramp.color_ramp.elements[0].color=(*[c*.88 for c in color],1)
+        ramp.color_ramp.elements[1].color=(*[min(c*1.09,1) for c in color],1)
     t=n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale
     b=n.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.32; b.inputs['Distance'].default_value=.16
     l.new(t.outputs['Fac'],b.inputs['Height']); l.new(b.outputs['Normal'],p.inputs['Normal'])
     return m
 sand=mat('Sand',(.48,.29,.13),18)
 rock=mat('Sandstone',(.36,.19,.09),7)
-def height(x,y): return 1.3*math.sin(x*.065+y*.025)+.65*math.cos(y*.11-x*.035)
+def height(x,y): return 2.8*math.sin(x*.065+y*.025)+1.25*math.cos(y*.11-x*.035)+.65*math.sin(x*.19+y*.12)
 def mesh(name,v,f,m):
     d=bpy.data.meshes.new(name); d.from_pydata(v,[],f); d.update(); d.materials.append(m)
     for poly in d.polygons: poly.use_smooth=True
@@ -47,7 +47,7 @@ for i in range(115):
     x=random.uniform(-80,80); y=random.uniform(-95,110)
     if abs(x)<8: x+=15 if x>=0 else -15
     o=bpy.data.objects.new('Rock_%03d'%i,protos[i%8]); bpy.context.collection.objects.link(o)
-    o.location=(x,y,height(x,y)-.2); s=random.uniform(1.1,4); o.scale=(s,s,s*random.uniform(.8,1.8)); o.rotation_euler.z=random.random()*math.tau
+    o.location=(x,y,height(x,y)-.2); s=random.uniform(1.1,4); o.scale=(s*random.uniform(.8,1.8),s*random.uniform(.8,1.4),s*random.uniform(.45,1.6)); o.rotation_euler.z=random.random()*math.tau
 for k in range(8):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1)
     o=bpy.context.object; o.data.materials.append(rock)
@@ -59,11 +59,11 @@ for k in range(8):
 bpy.ops.object.camera_add(location=(2,-68,8))
 cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_track_quat('-Z','Y').to_euler()
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
-bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=3
-sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.42,.55,.72,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.5
+bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=4; sun.data.angle=.035
+sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
 fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
-fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.012; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
+fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.0045; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
 sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.render.resolution_x=1280; sc.render.resolution_y=720; sc.render.resolution_percentage=100
 bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
 bpy.ops.object.select_all(action='DESELECT')
