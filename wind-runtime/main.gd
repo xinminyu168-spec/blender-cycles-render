@@ -138,6 +138,9 @@ func _ready():
 		mode_buttons.append(b)
 		b.pressed.connect(set_mode.bind(i == 1))
 	load_world(0)
+	var updater = preload("res://scene_updates.gd").new()
+	add_child(updater)
+	updater.setup(self,bar)
 func load_world(index: int):
 	var candidate: Node3D
 	if paths[index].begins_with("user://"):
