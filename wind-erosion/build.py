@@ -17,6 +17,22 @@ def mat(name,color,scale):
     t=n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale
     b=n.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.32; b.inputs['Distance'].default_value=.16
     l.new(t.outputs['Fac'],b.inputs['Height']); l.new(b.outputs['Normal'],p.inputs['Normal'])
+    tc=n.new('ShaderNodeTexCoord')
+    l.new(tc.outputs['Object'],t.inputs['Vector'])
+    t.inputs['Detail'].default_value=5
+    grain=n.new('ShaderNodeTexNoise'); grain.inputs['Scale'].default_value=65 if name=='Sand' else 24
+    l.new(tc.outputs['Object'],grain.inputs['Vector'])
+    fine=n.new('ShaderNodeBump'); fine.inputs['Strength'].default_value=.38; fine.inputs['Distance'].default_value=.035
+    l.new(grain.outputs['Fac'],fine.inputs['Height']); l.new(b.outputs['Normal'],fine.inputs['Normal']); l.new(fine.outputs['Normal'],p.inputs['Normal'])
+    tint=n.new('ShaderNodeValToRGB')
+    tint.color_ramp.elements[0].color=(*[c*.65 for c in color],1)
+    tint.color_ramp.elements[1].color=(*[min(c*1.25,1) for c in color],1)
+    l.new(t.outputs['Fac'],tint.inputs[0])
+    if name=='Sand':
+        l.new(tint.outputs[0],p.inputs['Base Color'])
+    else:
+        mix=n.new('ShaderNodeMixRGB'); mix.blend_type='MIX'; mix.inputs[0].default_value=.65
+        l.new(ramp.outputs[0],mix.inputs[1]); l.new(tint.outputs[0],mix.inputs[2]); l.new(mix.outputs[0],p.inputs['Base Color'])
     return m
 sand=mat('Sand',(.48,.29,.13),18)
 rock=mat('Sandstone',(.36,.19,.09),7)
@@ -71,7 +87,9 @@ bpy.ops.object.camera_add(location=(2,-68,8))
 cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_track_quat('-Z','Y').to_euler()
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
 bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=4; sun.data.angle=.035
-sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.65
+sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.45
+sky=sc.world.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type='NISHITA'; sky.sun_elevation=math.radians(28); sky.sun_rotation=math.radians(130); sky.sun_disc=False; sky.dust_density=1.5
+sc.world.node_tree.links.new(sky.outputs['Color'],sc.world.node_tree.nodes['Background'].inputs[0])
 bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
 fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
 fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.0035; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
