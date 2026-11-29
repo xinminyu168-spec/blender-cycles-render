@@ -1,5 +1,8 @@
 extends Node3D
 var camera: Camera3D
+var player: CharacterBody3D
+var spawn := Vector3(2,8,68)
+var extent := 65.0
 var world_model: Node3D
 var picker: OptionButton
 var mode := false
@@ -30,6 +33,14 @@ func _ready():
 	camera = Camera3D.new()
 	add_child(camera)
 	camera.current = true
+	player = CharacterBody3D.new()
+	add_child(player)
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.8
+	collider.shape = capsule
+	player.add_child(collider)
 	camera.far = 2000
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -56,8 +67,20 @@ func load_world(index: int):
 	if scene is PackedScene:
 		world_model = scene.instantiate()
 		add_child(world_model)
-	center = Vector3.ZERO
-	distance = 65.0
+	var bounds := AABB()
+	var first := true
+	if is_instance_valid(world_model):
+		for n in world_model.find_children("*","MeshInstance3D",true,false):
+			if n.mesh == null:
+				continue
+			var box: AABB = n.global_transform * n.get_aabb()
+			bounds = box if first else bounds.merge(box)
+			first = false
+			n.create_trimesh_collision()
+	center = bounds.get_center()
+	extent = maxf(bounds.size.length() * 0.65, 10.0)
+	distance = extent
+	spawn = Vector3(center.x,bounds.end.y+2.0,center.z)
 	set_mode(mode)
 func set_mode(orbit: bool):
 	mode = orbit
@@ -66,17 +89,27 @@ func set_mode(orbit: bool):
 	fingers.clear()
 	yaw = 0
 	pitch = -0.55 if mode else -0.08
-	camera.position = Vector3(2,8,68)
+	player.position = spawn
+	player.velocity = Vector3.ZERO
+	camera.position = spawn
 	update_view()
 func update_view():
 	camera.rotation = Vector3(pitch,yaw,0)
 	if mode:
 		camera.position = center + camera.basis.z * distance
-func _process(delta):
+func _physics_process(delta):
 	if not mode:
 		var forward := Vector3(-sin(yaw),0,-cos(yaw))
 		var right := Vector3(cos(yaw),0,-sin(yaw))
-		camera.position += (right * move.x - forward * move.y) * delta * 12.0
+		var motion := (right * move.x - forward * move.y) * 6.0
+		player.velocity.x = motion.x
+		player.velocity.z = motion.z
+		player.velocity.y -= 9.8 * delta
+		player.move_and_slide()
+		if player.position.y < spawn.y - extent * 3.0:
+			player.position = spawn
+			player.velocity = Vector3.ZERO
+		camera.position = player.position + Vector3(0,0.65,0)
 func _unhandled_input(event):
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -95,7 +128,7 @@ func _unhandled_input(event):
 				if k != event.index:
 					var old: float = fingers[event.index].distance_to(fingers[k])
 					var now: float = event.position.distance_to(fingers[k])
-					distance = clamp(distance * old / maxf(now,1.0),3.0,500.0)
+					distance = clamp(distance * old / maxf(now,1.0),maxf(extent*0.02,1.0),extent*5.0)
 		elif event.index == move_id:
 			move = ((event.position-start)/90.0).limit_length()
 		else:
