@@ -24,6 +24,14 @@ var move := Vector2.ZERO
 var move_id := -1
 var start := Vector2.ZERO
 var local_assets := "user://scenes"
+var top_bar: HBoxContainer
+var mode_bar: HBoxContainer
+var action_bar: VBoxContainer
+var down_button: Button
+var notice: Label
+var loading := false
+var current_index := 0
+var look_id := -1
 var paths := ["res://assets/wind_mobile.glb", "res://assets/aurora.glb", "res://assets/lava.glb"]
 func _ready():
 	var env := Environment.new()
@@ -78,34 +86,44 @@ func _ready():
 	hud.theme = theme_ui
 	var bar := HBoxContainer.new()
 	hud.add_child(bar)
-	bar.position = Vector2(36,28)
+	top_bar = bar
 	var modes := HBoxContainer.new()
 	hud.add_child(modes)
-	modes.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	modes.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	modes.position = Vector2(get_viewport().get_visible_rect().size.x-350,28)
+	mode_bar = modes
+	action_bar = VBoxContainer.new()
+	hud.add_child(action_bar)
+	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_bar.add_theme_constant_override("separation",12)
 	var reset := Button.new()
 	reset.text = "复位"
-	hud.add_child(reset)
-	reset.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	reset.position = get_viewport().get_visible_rect().size - Vector2(150,100)
+	action_bar.add_child(reset)
+	reset.custom_minimum_size = Vector2(128,64)
 	reset.pressed.connect(func(): set_mode(mode))
 	jump_button = Button.new()
 	jump_button.text = "跳跃 / 上升"
-	hud.add_child(jump_button)
-	jump_button.position = get_viewport().get_visible_rect().size - Vector2(290,190)
+	action_bar.add_child(jump_button)
+	jump_button.custom_minimum_size = Vector2(128,64)
 	jump_button.button_down.connect(func(): jump_requested = true; lift = 1.0)
 	jump_button.button_up.connect(func(): lift = 0.0)
 	fly_button = Button.new()
 	fly_button.text = "飞行"
 	fly_button.toggle_mode = true
-	hud.add_child(fly_button)
-	fly_button.position = get_viewport().get_visible_rect().size - Vector2(290,100)
-	fly_button.toggled.connect(func(on): flying = on; player.velocity = Vector3.ZERO)
+	action_bar.add_child(fly_button)
+	fly_button.custom_minimum_size = Vector2(128,64)
+	fly_button.toggled.connect(func(on):
+		flying = on
+		player.velocity = Vector3.ZERO
+		lift = 0.0
+		down_button.visible = on and not mode
+		jump_button.text = "上升" if on else "跳跃"
+		layout_hud.call_deferred()
+	)
 	var down := Button.new()
 	down.text = "下降"
-	hud.add_child(down)
-	down.position = get_viewport().get_visible_rect().size - Vector2(150,190)
+	action_bar.add_child(down)
+	down_button = down
+	down.custom_minimum_size = Vector2(128,64)
+	down.hide()
 	down.button_down.connect(func(): lift = -1.0)
 	down.button_up.connect(func(): lift = 0.0)
 	down.set_meta("flight_control",true)
@@ -115,6 +133,9 @@ func _ready():
 	stick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stick.draw.connect(draw_stick)
 	picker = OptionButton.new()
+	picker.fit_to_longest_item = false
+	picker.clip_text = true
+	picker.custom_minimum_size = Vector2(220,64)
 	bar.add_child(picker)
 	picker.add_item("风蚀之境",0)
 	if ResourceLoader.exists(paths[1]):
@@ -134,7 +155,7 @@ func _ready():
 				var idx := paths.size()
 				paths.append(local_assets.path_join(filename))
 				picker.add_item(filename.get_basename(),idx)
-	picker.item_selected.connect(func(i): load_world(picker.get_item_id(i)))
+	picker.item_selected.connect(func(i): request_world(picker.get_item_id(i)))
 	for i in range(2):
 		var b := Button.new()
 		b.text = ["第一人称","上帝视角"][i]
@@ -142,10 +163,55 @@ func _ready():
 		b.toggle_mode = true
 		mode_buttons.append(b)
 		b.pressed.connect(set_mode.bind(i == 1))
+	notice = Label.new()
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(notice)
+	notice.hide()
+	get_viewport().size_changed.connect(layout_hud)
 	load_world(0)
 	var updater = preload("res://scene_updates.gd").new()
 	add_child(updater)
 	updater.setup(self,bar)
+	layout_hud.call_deferred()
+func layout_hud():
+	if not is_instance_valid(top_bar):
+		return
+	var v := get_viewport().get_visible_rect().size
+	var u := clampf(minf(v.x / 900.0,v.y / 720.0),0.5,1.5)
+	var pad := 20.0 * u
+	for c in [top_bar,mode_bar,action_bar]:
+		c.scale = Vector2.ONE * u
+		c.reset_size()
+	top_bar.position = Vector2(pad,pad)
+	var ms := mode_bar.get_combined_minimum_size() * u
+	var stacked := top_bar.get_combined_minimum_size().x * u + ms.x + pad * 3 > v.x
+	mode_bar.position = Vector2(maxf(pad,v.x-ms.x-pad),pad + (top_bar.get_combined_minimum_size().y*u+pad if stacked else 0.0))
+	var a := action_bar.get_combined_minimum_size() * u
+	action_bar.position = Vector2(maxf(pad,v.x-a.x-pad),maxf(pad,v.y-a.y-pad))
+	notice.position = Vector2(0,v.y*0.4)
+	notice.size.x = v.x
+func request_world(index: int):
+	if loading:
+		return
+	loading = true
+	clear_touch()
+	picker.disabled = true
+	notice.text = "正在载入场景…"
+	notice.show()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	load_world(index)
+	loading = false
+	picker.disabled = false
+	if current_index == index:
+		notice.hide()
+	else:
+		notice.text = "载入失败，已保留原场景"
+		for i in range(picker.item_count):
+			if picker.get_item_id(i) == current_index:
+				picker.select(i)
+				break
 func load_world(index: int):
 	var candidate: Node3D
 	if paths[index].begins_with("user://"):
@@ -164,6 +230,7 @@ func load_world(index: int):
 		remove_child(world_model)
 		world_model.queue_free()
 	world_model = candidate
+	current_index = index
 	add_child(world_model)
 	var bounds := AABB()
 	var first := true
@@ -188,15 +255,16 @@ func set_mode(orbit: bool):
 	fly_button.set_pressed_no_signal(false)
 	fly_button.visible = not mode
 	jump_button.visible = not mode
-	for c in hud.get_children():
-		if c.has_meta("flight_control"):
-			c.visible = not mode
+	down_button.hide()
+	jump_button.text = "跳跃"
+	layout_hud.call_deferred()
 	for i in range(mode_buttons.size()):
 		mode_buttons[i].set_pressed_no_signal((i == 1) == mode)
 	stick.queue_redraw()
 	move = Vector2.ZERO
 	move_id = -1
 	fingers.clear()
+	look_id = -1
 	yaw = 0
 	pitch = -0.55 if mode else -0.08
 	player.position = spawn
@@ -216,7 +284,8 @@ func draw_stick():
 	stick.draw_arc(p,74,0,TAU,64,Color(1,1,1,0.35),2,true)
 	stick.draw_circle(p+move*60,28,Color(1,1,1,0.38))
 func _physics_process(delta: float):
-	stick.queue_redraw()
+	if loading:
+		return
 	if not mode:
 		var forward := Vector3(-sin(yaw),0,-cos(yaw))
 		var right := Vector3(cos(yaw),0,-sin(yaw))
@@ -244,19 +313,41 @@ func _physics_process(delta: float):
 			player.velocity = Vector3.ZERO
 		eye_y = lerpf(eye_y,player.position.y+0.65,1.0-exp(-14.0*delta))
 		camera.position = Vector3(player.position.x,eye_y,player.position.z)
+func clear_touch():
+	move = Vector2.ZERO
+	move_id = -1
+	look_id = -1
+	fingers.clear()
+	lift = 0.0
+	jump_requested = false
+	if is_instance_valid(stick):
+		stick.queue_redraw()
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		clear_touch()
 func _unhandled_input(event):
+	if loading:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			fingers[event.index] = event.position
-			if not mode and event.position.x < get_viewport().get_visible_rect().size.x * 0.4:
+			if not mode and move_id == -1 and event.position.x < get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > get_viewport().get_visible_rect().size.y * 0.45:
 				move_id = event.index
 				start = event.position
+			elif look_id == -1:
+				look_id = event.index
+			stick.queue_redraw()
 		else:
 			fingers.erase(event.index)
 			if event.index == move_id:
 				move_id = -1
 				move = Vector2.ZERO
+			if event.index == look_id:
+				look_id = -1
+			stick.queue_redraw()
 	if event is InputEventScreenDrag:
+		if not fingers.has(event.index):
+			return
 		if mode and fingers.size() == 2 and fingers.has(event.index):
 			for k in fingers:
 				if k != event.index:
@@ -265,7 +356,8 @@ func _unhandled_input(event):
 					distance = clamp(distance * old / maxf(now,1.0),maxf(extent*0.02,1.0),extent*5.0)
 		elif event.index == move_id:
 			move = ((event.position-start)/90.0).limit_length()
-		else:
+			stick.queue_redraw()
+		elif event.index == look_id:
 			yaw -= event.relative.x * 0.003
 			pitch = clamp(pitch-event.relative.y*0.003,-1.45,1.45)
 		fingers[event.index] = event.position
