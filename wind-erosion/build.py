@@ -48,6 +48,17 @@ for i in range(115):
     if abs(x)<8: x+=15 if x>=0 else -15
     o=bpy.data.objects.new('Rock_%03d'%i,protos[i%8]); bpy.context.collection.objects.link(o)
     o.location=(x,y,height(x,y)-.2); s=random.uniform(1.1,4); o.scale=(s*random.uniform(.8,1.8),s*random.uniform(.8,1.4),s*random.uniform(.45,1.6)); o.rotation_euler.z=random.random()*math.tau
+# Layered canyon buttresses, sharing existing mesh prototypes.
+rng=random.Random(805)
+for side in (-1,1):
+    for j in range(19):
+        y=-22+j*7.2
+        x=side*(32+8*math.sin(j*.42)+rng.uniform(-3,3))
+        o=bpy.data.objects.new('Canyon_%s_%02d'%(side,j),protos[j%8])
+        bpy.context.collection.objects.link(o)
+        o.location=(x,y,height(x,y)-1.5)
+        o.scale=(rng.uniform(7,13),rng.uniform(6,10),rng.uniform(5,10))
+        o.rotation_euler.z=rng.uniform(-.5,.5)
 for k in range(8):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=1)
     o=bpy.context.object; o.data.materials.append(rock)
@@ -63,7 +74,7 @@ bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; 
 sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
 fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
-fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.0045; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
+fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.0035; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
 sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.render.resolution_x=1280; sc.render.resolution_y=720; sc.render.resolution_percentage=100
 bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
 bpy.ops.object.select_all(action='DESELECT')
