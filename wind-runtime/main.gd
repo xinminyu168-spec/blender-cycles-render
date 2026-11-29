@@ -23,6 +23,7 @@ var fingers := {}
 var move := Vector2.ZERO
 var move_id := -1
 var start := Vector2.ZERO
+var local_assets := "user://scenes"
 var paths := ["res://assets/wind_mobile.glb", "res://assets/aurora.glb", "res://assets/lava.glb"]
 func _ready():
 	var env := Environment.new()
@@ -120,6 +121,14 @@ func _ready():
 		picker.add_item("永冻之境",1)
 	if ResourceLoader.exists(paths[2]):
 		picker.add_item("熔岩之心",2)
+	DirAccess.make_dir_recursive_absolute(local_assets)
+	var folder := DirAccess.open(local_assets)
+	if folder:
+		for filename in folder.get_files():
+			if filename.get_extension().to_lower() == "glb":
+				var idx := paths.size()
+				paths.append(local_assets.path_join(filename))
+				picker.add_item(filename.get_basename(),idx)
 	picker.item_selected.connect(func(i): load_world(picker.get_item_id(i)))
 	for i in range(2):
 		var b := Button.new()
@@ -130,13 +139,24 @@ func _ready():
 		b.pressed.connect(set_mode.bind(i == 1))
 	load_world(0)
 func load_world(index: int):
+	var candidate: Node3D
+	if paths[index].begins_with("user://"):
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(paths[index],state) == OK:
+			candidate = doc.generate_scene(state) as Node3D
+	else:
+		var scene = load(paths[index])
+		if scene is PackedScene:
+			candidate = scene.instantiate()
+	if not is_instance_valid(candidate):
+		push_warning("Scene load failed: " + paths[index])
+		return
 	if is_instance_valid(world_model):
 		remove_child(world_model)
 		world_model.queue_free()
-	var scene = load(paths[index])
-	if scene is PackedScene:
-		world_model = scene.instantiate()
-		add_child(world_model)
+	world_model = candidate
+	add_child(world_model)
 	var bounds := AABB()
 	var first := true
 	if is_instance_valid(world_model):
