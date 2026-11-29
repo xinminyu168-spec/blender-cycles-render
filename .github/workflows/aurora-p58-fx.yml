@@ -1,0 +1,70 @@
+name: Aurora P58 Blender visual effects
+on:
+  push:
+    branches: [aurora-p56-blender]
+    paths: ['.github/workflows/aurora-p58-fx.yml','tools/aurora_p58_fx.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aurora-P57-original-scene-Blender
+          run-id: 46234456450
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: aurora_p57_input
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-5.0.1-linux-x64
+          key: blender-official-5.0.1-linux-x64-v1
+      - name: Install verified Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ ! -x blender-5.0.1-linux-x64/blender ]]; then
+            archive=blender-5.0.1-linux-x64.tar.xz
+            base=https://download.blender.org/release/Blender5.0
+            curl -fL --retry 3 "$base/blender-5.0.1.sha256" -o checksums
+            grep -F "$archive" checksums > blender.sha256
+            curl -fL --retry 3 "$base/$archive" -o "$archive" || curl -fL --retry 3 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.0/$archive" -o "$archive"
+            sha256sum -c blender.sha256
+            tar -xf "$archive"
+          fi
+          ./blender-5.0.1-linux-x64/blender --version
+          echo "$RUNNER_TEMP/blender-5.0.1-linux-x64" >> "$GITHUB_PATH"
+      - name: Polish P57 original Blender scene and render
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p aurora_p58_output
+          input=$(find aurora_p57_input -name P57_Aurora.blend -print -quit)
+          test -n "$input"
+          blender -b "$input" --python-exit-code 1 --python tools/aurora_p58_fx.py 2>&1 | tee aurora_p58_output/blender.log
+          python - <<'PY'
+          import json,struct,pathlib
+          p=pathlib.Path('aurora_p58_output')
+          q=json.loads((p/'qa.json').read_text())
+          assert q['engine']=='CYCLES' and q['transforms_preserved'] and q['original_meshes_preserved']==922
+          assert (p/'P58_Aurora.blend').stat().st_size>100000
+          b=(p/'P58_Aurora.glb').read_bytes()
+          assert b[:4]==b'glTF'
+          glb=json.loads(b[20:20+struct.unpack_from('<I',b,12)[0]])
+          assert glb.get('animations')
+          h=(p/'P58_cycles.png').read_bytes()[:24]
+          assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(1280,720)
+          print('Verified P57 geometry, native Blender effects, Cycles image and animated GLB')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aurora-P58-Blender-effects
+          path: aurora_p58_output/
+          if-no-files-found: warn
+          retention-days: 30
