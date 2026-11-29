@@ -1,0 +1,71 @@
+name: Aurora P57 original scene Blender optimization
+on:
+  push:
+    branches: [aurora-p56-blender]
+    paths: ['.github/workflows/aurora-p57-full-scene.yml','tools/aurora_p57_polish.py','aurora/input/Aurora_P56_Blender_source.zip']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-scene:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-5.0.1-linux-x64
+          key: blender-official-5.0.1-linux-x64-v1
+      - name: Install verified Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ ! -x blender-5.0.1-linux-x64/blender ]]; then
+            archive=blender-5.0.1-linux-x64.tar.xz
+            base=https://download.blender.org/release/Blender5.0
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/blender-5.0.1.sha256" -o checksums
+            grep -F "$archive" checksums > blender.sha256
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/$archive" -o "$archive" || curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.0/$archive" -o "$archive"
+            sha256sum -c blender.sha256
+            tar -xf "$archive"
+          fi
+          ./blender-5.0.1-linux-x64/blender --version
+          echo "$RUNNER_TEMP/blender-5.0.1-linux-x64" >> "$GITHUB_PATH"
+      - name: Verify original asset archive and unpack
+        run: |
+          set -euo pipefail
+          echo 'ac7bd9e4a9cef24d306b45b702966013ca2af54a1da3ba5eddf537121f0e970c  aurora/input/Aurora_P56_Blender_source.zip' | sha256sum -c -
+          unzip -q aurora/input/Aurora_P56_Blender_source.zip
+          mkdir -p aurora_full_output
+          echo '4f68445bd01914daa1fdde04eb9a29b78c47173bb2332e989b39b79e94382f5b  Aurora_P56_Blender/input/scene.glb' | sha256sum -c -
+      - name: Import original scene and refine terrain in Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          blender -b --python-exit-code 1 --python Aurora_P56_Blender/rebuild_p56.py -- --no-render --output "$GITHUB_WORKSPACE/aurora_full_output/intermediate" 2>&1 | tee aurora_full_output/import.log
+      - name: Polish original scene and render Cycles
+        shell: bash
+        run: |
+          set -euo pipefail
+          blender -b aurora_full_output/intermediate/P56_aurora.blend --python-exit-code 1 --python tools/aurora_p57_polish.py 2>&1 | tee aurora_full_output/polish.log
+          python - <<'PY'
+          import pathlib,json,struct
+          p=pathlib.Path('aurora_full_output')
+          q=json.loads((p/'qa.json').read_text())
+          assert q['engine']=='CYCLES' and q['transforms_preserved'] and q['full_glb_export']
+          assert q['original_mesh_objects_after_terrain']>900
+          assert (p/'P57_Aurora.blend').stat().st_size>100000
+          assert (p/'P57_Aurora.glb').read_bytes()[:4]==b'glTF'
+          h=(p/'P57_cycles.png').read_bytes()[:24]
+          assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(960,540)
+          print('Original scene import, Blender geometry, material nodes and Cycles validated')
+          PY
+      - name: Upload original scene deliverables and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aurora-P57-original-scene-Blender
+          path: aurora_full_output/
+          if-no-files-found: warn
+          retention-days: 30
