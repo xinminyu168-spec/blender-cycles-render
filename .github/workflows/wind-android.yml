@@ -52,18 +52,32 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-      - name: Configure Android SDK and debug signing
+      - name: Configure Android SDK and signing
+        env:
+          WIND_KEYSTORE_B64: ${{ secrets.WIND_KEYSTORE_B64 }}
+          WIND_KEYSTORE_PASSWORD: ${{ secrets.WIND_KEYSTORE_PASSWORD }}
+          WIND_KEY_ALIAS: ${{ secrets.WIND_KEY_ALIAS }}
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           mkdir -p ~/.android ~/.config/godot
-          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          if [ -n "$WIND_KEYSTORE_B64" ]; then
+            test -n "$WIND_KEYSTORE_PASSWORD"
+            test -n "$WIND_KEY_ALIAS"
+            printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            keytool -list -keystore ~/.android/debug.keystore -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" >/dev/null
+          else
+            WIND_KEYSTORE_PASSWORD=android
+            WIND_KEY_ALIAS=androiddebugkey
+            echo "::warning::Temporary signing only; APK cannot be used as a stable update."
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          fi
           printf '[gd_resource type="EditorSettings" load_steps=1 format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
           cp ~/.config/godot/editor_settings-4.4.tres ~/.config/godot/editor_settings-4.4.1.tres
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           sed -i "s|^keystore/debug=.*|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|^keystore/debug_user=.*|keystore/debug_user=\"androiddebugkey\"|;s|^keystore/debug_password=.*|keystore/debug_password=\"android\"|" wind-runtime/export_presets.cfg
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$WIND_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$WIND_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
       - name: Preflight toolchain
         run: |
           godot --version
@@ -90,7 +104,8 @@ jobs:
           godot --headless --path wind-runtime --editor --import 2>&1 | tee wind-apk/import.log
           godot --headless --verbose --path wind-runtime --export-debug Android "$PWD/wind-apk/wind.apk" 2>&1 | tee wind-apk/export.log
           test -s wind-apk/wind.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/wind.apk
+          if grep -E "SCRIPT ERROR:|Parse Error:" wind-apk/import.log wind-apk/export.log; then exit 1; fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs wind-apk/wind.apk | tee wind-apk/signing-report.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
