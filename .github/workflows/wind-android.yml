@@ -125,6 +125,13 @@ jobs:
           test -s wind-apk/wind.apk
           if grep -E "SCRIPT ERROR:|Parse Error:" wind-apk/import.log wind-apk/export.log; then exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs wind-apk/wind.apk | tee wind-apk/signing-report.txt
+      - name: Verify native update components
+        run: |
+          A="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$A" dump xmltree wind-apk/wind.apk AndroidManifest.xml > wind-apk/manifest-report.txt
+          grep -F "com.xs.winderosion.update.UpdateFileProvider" wind-apk/manifest-report.txt
+          grep -F "org.godotengine.plugin.v2.UpdateInstaller" wind-apk/manifest-report.txt
+          grep -F "android.permission.REQUEST_INSTALL_PACKAGES" wind-apk/manifest-report.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
