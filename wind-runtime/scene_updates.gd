@@ -147,6 +147,10 @@ func download_client(release: Dictionary):
 	var dest := folder.path_join("client-%d.apk" % int(release.version_code))
 	var temp := dest + ".part"
 	status.text = "下载系统更新"
+	if FileAccess.file_exists(dest) and FileAccess.get_sha256(dest) == str(release.sha256):
+		status.text = "系统包已缓存"
+		busy = false
+		return
 	var response := await request(str(release.url),temp)
 	var file := FileAccess.open(temp,FileAccess.READ)
 	var valid := not response.is_empty() and file != null
@@ -167,7 +171,7 @@ func download_client(release: Dictionary):
 	busy = false
 	var notice := AcceptDialog.new()
 	notice.title = "系统更新包已校验"
-	notice.dialog_text = "安装桥接尚未启用，暂不自动安装。原版本和存档保持不变。"
+	notice.dialog_text = "安装包已保存，但当前引擎尚未接入系统安装器。请勿卸载旧版。"
 	add_child(notice)
 	notice.confirmed.connect(notice.queue_free)
 	notice.popup_centered()
