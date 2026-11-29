@@ -32,6 +32,11 @@ var notice: Label
 var loading := false
 var current_index := 0
 var look_id := -1
+var settings_menu: PopupMenu
+var restore_hud: Button
+var immersive := false
+var camera_sensitivity := 0.003
+var sunlight: DirectionalLight3D
 var paths := ["res://assets/wind_mobile.glb", "res://assets/aurora.glb", "res://assets/lava.glb"]
 func _ready():
 	var env := Environment.new()
@@ -47,6 +52,7 @@ func _ready():
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-22,130,0)
 	sun.shadow_enabled = true
+	sunlight = sun
 	add_child(sun)
 	camera = Camera3D.new()
 	add_child(camera)
@@ -170,9 +176,53 @@ func _ready():
 	notice.hide()
 	get_viewport().size_changed.connect(layout_hud)
 	load_world(0)
-	var updater = preload("res://scene_updates.gd").new()
-	add_child(updater)
-	updater.setup(self,bar)
+	if not OS.get_cmdline_user_args().has("--ui-smoke"):
+		var updater = preload("res://scene_updates.gd").new()
+		add_child(updater)
+		updater.setup(self,bar)
+	var settings := MenuButton.new()
+	settings.text = "设置"
+	settings.custom_minimum_size = Vector2(92,64)
+	bar.add_child(settings)
+	settings_menu = settings.get_popup()
+	settings_menu.add_check_item("沉浸模式",0)
+	settings_menu.add_check_item("场景阴影",1)
+	settings_menu.set_item_checked(1,true)
+	settings_menu.add_item("镜头速度：标准",2)
+	settings_menu.id_pressed.connect(on_setting)
+	settings_menu.about_to_popup.connect(clear_touch)
+	restore_hud = Button.new()
+	restore_hud.text = "显示界面"
+	restore_hud.custom_minimum_size = Vector2(128,64)
+	hud.add_child(restore_hud)
+	restore_hud.pressed.connect(func(): set_immersive(false))
+	restore_hud.hide()
+	layout_hud.call_deferred()
+func on_setting(id: int):
+	match id:
+		0:
+			set_immersive(not immersive)
+		1:
+			sunlight.shadow_enabled = not sunlight.shadow_enabled
+			settings_menu.set_item_checked(settings_menu.get_item_index(1),sunlight.shadow_enabled)
+		2:
+			if camera_sensitivity < 0.0025:
+				camera_sensitivity = 0.003
+			elif camera_sensitivity < 0.004:
+				camera_sensitivity = 0.005
+			else:
+				camera_sensitivity = 0.002
+			var speed_name := "慢" if camera_sensitivity < 0.0025 else ("标准" if camera_sensitivity < 0.004 else "快")
+			settings_menu.set_item_text(settings_menu.get_item_index(2),"镜头速度：" + speed_name)
+func set_immersive(enabled: bool):
+	clear_touch()
+	immersive = enabled
+	top_bar.visible = not enabled
+	mode_bar.visible = not enabled
+	action_bar.visible = not enabled
+	stick.visible = not enabled
+	restore_hud.visible = enabled
+	settings_menu.set_item_checked(settings_menu.get_item_index(0),enabled)
 	layout_hud.call_deferred()
 func layout_hud():
 	if not is_instance_valid(top_bar):
@@ -191,6 +241,9 @@ func layout_hud():
 	action_bar.position = Vector2(maxf(pad,v.x-a.x-pad),maxf(pad,v.y-a.y-pad))
 	notice.position = Vector2(0,v.y*0.4)
 	notice.size.x = v.x
+	if is_instance_valid(restore_hud):
+		restore_hud.scale = Vector2.ONE * u
+		restore_hud.position = Vector2(v.x - restore_hud.get_combined_minimum_size().x*u-pad,pad)
 func request_world(index: int):
 	if loading:
 		return
@@ -213,6 +266,8 @@ func request_world(index: int):
 				picker.select(i)
 				break
 func load_world(index: int):
+	if index < 0 or index >= paths.size():
+		return
 	var candidate: Node3D
 	if paths[index].begins_with("user://"):
 		var doc := GLTFDocument.new()
@@ -325,6 +380,18 @@ func clear_touch():
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		clear_touch()
+func _input(event):
+	if event is InputEventScreenTouch and not event.pressed:
+		fingers.erase(event.index)
+		if event.index == move_id:
+			move_id = -1
+			move = Vector2.ZERO
+		if event.index == look_id:
+			look_id = -1
+			if mode and not fingers.is_empty():
+				look_id = int(fingers.keys()[0])
+		if is_instance_valid(stick):
+			stick.queue_redraw()
 func _unhandled_input(event):
 	if loading:
 		return
@@ -358,7 +425,7 @@ func _unhandled_input(event):
 			move = ((event.position-start)/90.0).limit_length()
 			stick.queue_redraw()
 		elif event.index == look_id:
-			yaw -= event.relative.x * 0.003
-			pitch = clamp(pitch-event.relative.y*0.003,-1.45,1.45)
+			yaw -= event.relative.x * camera_sensitivity
+			pitch = clamp(pitch-event.relative.y*camera_sensitivity,-1.45,1.45)
 		fingers[event.index] = event.position
 		update_view()
