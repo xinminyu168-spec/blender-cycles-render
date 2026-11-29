@@ -1,5 +1,8 @@
 name: Publish approved scene
 on:
+  push:
+    paths:
+      - '.github/workflows/wind-scene-publish.yml'
   workflow_dispatch:
     inputs:
       run_id:
@@ -25,8 +28,25 @@ concurrency:
   group: wind-scene-publish
   cancel-in-progress: false
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate resource index
+        run: |
+          python3 - <<'PY'
+          import json,re
+          d=json.load(open('wind-updates/manifest.json'))
+          assert d['schema']==1 and isinstance(d['scenes'],list)
+          assert len({x['file'] for x in d['scenes']})==len(d['scenes'])
+          for x in d['scenes']:
+              assert re.fullmatch(r'[A-Za-z0-9_-]+\\.glb',x['file'])
+              assert re.fullmatch(r'[a-f0-9]{64}',x['sha256'])
+              assert 12<=x['bytes']<=268435456
+          PY
   publish:
-    if: inputs.approve_public_release == true
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.approve_public_release == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
