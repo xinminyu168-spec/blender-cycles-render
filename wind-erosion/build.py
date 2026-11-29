@@ -107,4 +107,31 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in sc.objects:
     if o.type=='MESH' and o.name!='Atmospheric dust': o.select_set(True)
 bpy.ops.export_scene.gltf(filepath='wind-output/wind.glb',use_selection=True)
+# Export reusable mobile texture swatches using the actual procedural materials.
+# Plane UVs provide a repeatable planar sample, not a unique mesh unwrap.
+import os
+selected=[o for o in sc.objects if o.select_get()]
+for name,source in [('sand',sand),('sandstone',rock)]:
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.mesh.primitive_plane_add(size=4,location=(0,0,-100))
+    plane=bpy.context.object
+    m=source.copy(); plane.data.materials.append(m)
+    nodes=m.node_tree.nodes; links=m.node_tree.links
+    p=nodes.get('Principled BSDF')
+    out=next(n for n in nodes if n.type=='OUTPUT_MATERIAL')
+    for channel,kind,res in [('basecolor','DIFFUSE',2048),('normal','NORMAL',2048),('roughness','ROUGHNESS',1024)]:
+        img=bpy.data.images.new(name+'_'+channel,width=res,height=res,alpha=False)
+        if channel!='basecolor': img.colorspace_settings.name='Non-Color'
+        node=nodes.new('ShaderNodeTexImage'); node.image=img; nodes.active=node
+        sc.cycles.samples=8
+        if kind=='DIFFUSE':
+            bpy.ops.object.bake(type=kind,pass_filter={'COLOR'},margin=8)
+        else:
+            bpy.ops.object.bake(type=kind,margin=8)
+        img.filepath_raw=os.path.abspath('wind-output/'+name+'_'+channel+'.png')
+        img.file_format='PNG'; img.save()
+        nodes.remove(node)
+    bpy.data.objects.remove(plane,do_unlink=True)
+sc.cycles.samples=32
+
 sc.render.filepath='wind-output/preview.png'; bpy.ops.render.render(write_still=True)
