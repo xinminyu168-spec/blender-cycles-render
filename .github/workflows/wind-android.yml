@@ -1,11 +1,6 @@
 name: Wind Android APK
 on:
   workflow_dispatch:
-    inputs:
-      require_permanent_signing:
-        description: Require permanent signing for release candidate
-        type: boolean
-        default: true
   push:
     paths:
       - 'wind-runtime/**'
@@ -59,12 +54,16 @@ jobs:
           packages: 'platform-tools'
       - name: Configure Android SDK and signing
         env:
-          REQUIRE_PERMANENT_SIGNING: ${{ inputs.require_permanent_signing }}
           WIND_KEYSTORE_B64: ${{ secrets.WIND_KEYSTORE_B64 }}
           WIND_KEYSTORE_PASSWORD: ${{ secrets.WIND_KEYSTORE_PASSWORD }}
           WIND_KEY_ALIAS: ${{ secrets.WIND_KEY_ALIAS }}
+          WIND_CERT_SHA256: ${{ vars.WIND_CERT_SHA256 }}
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          if ! printf "%s" "$WIND_CERT_SHA256" | grep -Eq "^[a-fA-F0-9]{64}$"; then
+            echo "::error::Set WIND_CERT_SHA256 to the verified installed APP certificate fingerprint (64 hex digits)."
+            exit 1
+          fi
           mkdir -p ~/.android ~/.config/godot
           if [ -n "$WIND_KEYSTORE_B64" ]; then
             test -n "$WIND_KEYSTORE_PASSWORD"
@@ -72,14 +71,8 @@ jobs:
             printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
             keytool -list -keystore ~/.android/debug.keystore -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" >/dev/null
           else
-            if [ "$REQUIRE_PERMANENT_SIGNING" = "true" ]; then
-              echo "::error::Permanent signing secrets missing; release candidate blocked."
-              exit 1
-            fi
-            WIND_KEYSTORE_PASSWORD=android
-            WIND_KEY_ALIAS=androiddebugkey
-            echo "::warning::Temporary signing only; APK cannot be used as a stable update."
-            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+            echo "::error::Original permanent signing key unavailable. Never generate a replacement key in CI."
+            exit 1
           fi
           printf '[gd_resource type="EditorSettings" load_steps=1 format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "%s"\nexport/android/debug_keystore_pass = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" "$WIND_KEY_ALIAS" "$WIND_KEYSTORE_PASSWORD" > ~/.config/godot/editor_settings-4.4.tres
           cp ~/.config/godot/editor_settings-4.4.tres ~/.config/godot/editor_settings-4.4.1.tres
@@ -128,6 +121,8 @@ jobs:
           test -n "$CODE"
           sed -i "/^\[application\]/a config/version_code=$CODE" wind-runtime/project.godot
       - name: Import and export
+        env:
+          WIND_CERT_SHA256: ${{ vars.WIND_CERT_SHA256 }}
         run: |
           set -o pipefail
           godot --headless --path wind-runtime --editor --import 2>&1 | tee wind-apk/import.log
@@ -135,6 +130,18 @@ jobs:
           test -s wind-apk/wind.apk
           if grep -E "SCRIPT ERROR:|Parse Error:" wind-apk/import.log wind-apk/export.log; then exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs wind-apk/wind.apk | tee wind-apk/signing-report.txt
+          ACTUAL=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' wind-apk/signing-report.txt | tr '[:upper:]' '[:lower:]')
+          EXPECTED=$(printf '%s' "$WIND_CERT_SHA256" | tr '[:upper:]' '[:lower:]')
+          test "$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' wind-apk/signing-report.txt)" -eq 1
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK certificate differs from original installed APP."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging wind-apk/wind.apk > wind-apk/package-report.txt
+          grep -F "package: name='com.xs.winderosion'" wind-apk/package-report.txt
+          CODE=$(sed -n 's/^version\/code=//p' wind-runtime/export_presets.cfg)
+          grep -F "versionCode='$CODE'" wind-apk/package-report.txt
+          test "$CODE" -gt 1
       - name: Verify native update components
         run: |
           A="$ANDROID_HOME/build-tools/35.0.0/aapt"
