@@ -88,7 +88,7 @@ cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_tr
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
 bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=4; sun.data.angle=.035
 sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.52,.68,.92,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.45
-sky=sc.world.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type='NISHITA'; sky.sun_elevation=math.radians(28); sky.sun_rotation=math.radians(130); sky.sun_disc=False; sky.dust_density=1.5
+sky=sc.world.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type='MULTIPLE_SCATTERING'; sky.sun_elevation=math.radians(28); sky.sun_rotation=math.radians(130); sky.sun_disc=False; sky.dust_density=1.5
 sc.world.node_tree.links.new(sky.outputs['Color'],sc.world.node_tree.nodes['Background'].inputs[0])
 bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
 fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
