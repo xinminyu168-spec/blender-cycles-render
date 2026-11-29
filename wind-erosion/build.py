@@ -6,6 +6,9 @@ def mat(name,color,scale):
     m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
     n=m.node_tree.nodes; l=m.node_tree.links; p=n.get('Principled BSDF')
     p.inputs['Base Color'].default_value=(*color,1); p.inputs['Roughness'].default_value=.83
+    ramp=n.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(*[c*.48 for c in color],1); ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(*[min(c*1.45,1) for c in color],1)
+    wave=n.new('ShaderNodeTexWave'); wave.wave_type='BANDS'; wave.bands_direction='Z'; wave.inputs['Scale'].default_value=7; wave.inputs['Distortion'].default_value=5; wave.inputs['Detail'].default_value=4
+    l.new(wave.outputs['Color'],ramp.inputs[0]); l.new(ramp.outputs[0],p.inputs['Base Color'])
     t=n.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale
     b=n.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.32; b.inputs['Distance'].default_value=.16
     l.new(t.outputs['Fac'],b.inputs['Height']); l.new(b.outputs['Normal'],p.inputs['Normal'])
@@ -15,6 +18,7 @@ rock=mat('Sandstone',(.36,.19,.09),7)
 def height(x,y): return 1.3*math.sin(x*.065+y*.025)+.65*math.cos(y*.11-x*.035)
 def mesh(name,v,f,m):
     d=bpy.data.meshes.new(name); d.from_pydata(v,[],f); d.update(); d.materials.append(m)
+    for poly in d.polygons: poly.use_smooth=True
     o=bpy.data.objects.new(name,d); bpy.context.collection.objects.link(o); return o
 N=120
 v=[(x*180/N-90,y*240/N-120,height(x*180/N-90,y*240/N-120)) for y in range(N+1) for x in range(N+1)]
@@ -22,7 +26,7 @@ f=[(i,i+1,i+N+2,i+N+1) for y in range(N) for x in range(N) for i in [y*(N+1)+x]]
 mesh('Dunes',v,f,sand)
 protos=[]
 for k in range(8):
-    v=[]; f=[]; R=24; S=24
+    v=[]; f=[]; R=64; S=48
     for j in range(R+1):
         z=j/R
         for i in range(S):
@@ -52,7 +56,7 @@ cam=bpy.context.object; cam.rotation_euler=(Vector((0,20,7))-cam.location).to_tr
 sc=bpy.context.scene; sc.camera=cam; cam.data.lens=28
 bpy.ops.object.light_add(type='SUN',location=(0,0,30)); sun=bpy.context.object; sun.rotation_euler=(.65,-.6,-.5); sun.data.energy=3
 sc.world=bpy.data.worlds.new('Desert Sky'); sc.world.use_nodes=True; sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.42,.55,.72,1); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.5
-sc.render.engine='CYCLES'; sc.cycles.samples=16; sc.render.resolution_x=960; sc.render.resolution_y=540; sc.render.resolution_percentage=100
+sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.render.resolution_x=1280; sc.render.resolution_y=720; sc.render.resolution_percentage=100
 bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
 bpy.ops.object.select_all(action='DESELECT')
 for o in sc.objects:
