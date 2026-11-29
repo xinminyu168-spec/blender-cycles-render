@@ -54,5 +54,24 @@ func run():
 	app.load_world(-1)
 	if not verify(app.world_model == old,"invalid scene preserves current"):
 		return
+	app.scene_library.selected_id = 0
+	app.scene_library.refresh_list()
+	if not verify(app.scene_library.list.item_count >= 1,"scene library populated"):
+		return
+	app.scene_library.search.text = "__no_match__"
+	app.scene_library.refresh_list()
+	if not verify(app.scene_library.list.item_count == 0 and app.scene_library.enter_button.disabled,"search empty"):
+		return
+	app.scene_library.search.text = ""
+	app.scene_library.selected_id = 0
+	app.scene_library.refresh_list()
+	if not verify(not app.scene_library.rename_scene(0," "),"empty name rejected"):
+		return
+	if not verify(app.scene_library.rename_scene(0,"测试场景"),"alias saved"):
+		return
+	var saved := ConfigFile.new()
+	saved.load("user://scene_labels.cfg")
+	if not verify(saved.get_value("aliases",app.paths[0],"") == "测试场景","alias persists"):
+		return
 	print("UI_SMOKE_ALL_PASS")
 	quit(0)

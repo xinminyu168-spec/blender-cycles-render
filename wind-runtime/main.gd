@@ -32,6 +32,7 @@ var notice: Label
 var loading := false
 var current_index := 0
 var look_id := -1
+var scene_library: Node
 var settings_menu: PopupMenu
 var restore_hud: Button
 var immersive := false
@@ -162,6 +163,10 @@ func _ready():
 				paths.append(local_assets.path_join(filename))
 				picker.add_item(filename.get_basename(),idx)
 	picker.item_selected.connect(func(i): request_world(picker.get_item_id(i)))
+	picker.hide()
+	scene_library = preload("res://scene_library.gd").new()
+	add_child(scene_library)
+	scene_library.setup(self,bar)
 	for i in range(2):
 		var b := Button.new()
 		b.text = ["第一人称","上帝视角"][i]
@@ -250,6 +255,7 @@ func request_world(index: int):
 	loading = true
 	clear_touch()
 	picker.disabled = true
+	scene_library.open_button.disabled = true
 	notice.text = "正在载入场景…"
 	notice.show()
 	await get_tree().process_frame
@@ -257,6 +263,7 @@ func request_world(index: int):
 	load_world(index)
 	loading = false
 	picker.disabled = false
+	scene_library.open_button.disabled = false
 	if current_index == index:
 		notice.hide()
 	else:
@@ -286,6 +293,8 @@ func load_world(index: int):
 		world_model.queue_free()
 	world_model = candidate
 	current_index = index
+	if is_instance_valid(scene_library):
+		scene_library.refresh_title()
 	add_child(world_model)
 	var bounds := AABB()
 	var first := true
@@ -393,7 +402,7 @@ func _input(event):
 		if is_instance_valid(stick):
 			stick.queue_redraw()
 func _unhandled_input(event):
-	if loading:
+	if loading or (is_instance_valid(scene_library) and scene_library.panel.visible) or (is_instance_valid(settings_menu) and settings_menu.visible):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:

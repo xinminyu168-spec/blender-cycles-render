@@ -79,7 +79,7 @@ func check():
 	dialog.popup_centered()
 func install(items: Array):
 	for item in items:
-		status.text = "下载 " + str(item.file)
+		status.text = "下载场景 %d/%d" % [items.find(item)+1,items.size()]
 		var dest := "user://scenes/".path_join(str(item.file))
 		var temp := dest + ".part.glb"
 		var response := await request(str(item.url),temp)
@@ -128,7 +128,7 @@ func show_client_update(release: Dictionary, pending: Array):
 	dialog.title = "发现游戏系统更新"
 	dialog.dialog_text = "新版本：" + str(release.get("version_name","")) + "\n" + str(release.get("notes","")) + "\n确认后在应用内下载并校验新版。请勿卸载旧版。"
 	dialog.ok_button_text = "下载新版"
-	dialog.cancel_button_text = "仅更新场景" if not pending.is_empty() else "稍后"
+	dialog.cancel_button_text = "稍后"
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		dialog.queue_free()
@@ -136,11 +136,8 @@ func show_client_update(release: Dictionary, pending: Array):
 	)
 	dialog.canceled.connect(func():
 		dialog.queue_free()
-		if not pending.is_empty():
-			install(pending)
-		else:
-			busy = false
-			status.text = "检查更新"
+		busy = false
+		status.text = "检查更新"
 	)
 	dialog.popup_centered()
 
