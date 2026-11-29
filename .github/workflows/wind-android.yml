@@ -42,28 +42,16 @@ jobs:
           fi
           echo "WIND_CERT_SHA256=$EXPECTED" >> "$GITHUB_ENV"
           echo "Original certificate fingerprint matched; APK verification still required."
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46245534527
-          name: wind-erosion-46245534527
-          path: wind-assets
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46238067043
-          name: Aurora-P62-Blender-bake
-          path: aurora-assets
-      - name: Prepare assets
+      - name: Download verified permanent baseline assets
         run: |
+          set -euo pipefail
           mkdir -p wind-runtime/assets wind-apk
-          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
-          test -s wind-runtime/assets/wind_mobile.glb
-          find aurora-assets -type f
-          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
-          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
-          test -n "$AURORA"
-          cp "$AURORA" wind-runtime/assets/aurora.glb
+          BASE="https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/wind-runtime-baseline-assets-v1"
+          curl -fL --retry 3 "$BASE/wind_mobile.glb" -o wind-runtime/assets/wind_mobile.glb
+          curl -fL --retry 3 "$BASE/aurora.glb" -o wind-runtime/assets/aurora.glb
+          printf '%s  %s\n' b901913ec34b40e4a47d460670c9a7d17f9554b5365acc2187fa7fe92460b3c4 wind-runtime/assets/wind_mobile.glb 4de109a17b972aaee5938ec400bd02d485d83f2f4e3b8d6c3f3779c6b0154368 wind-runtime/assets/aurora.glb | sha256sum -c -
+          test "$(stat -c%s wind-runtime/assets/wind_mobile.glb)" = 28876208
+          test "$(stat -c%s wind-runtime/assets/aurora.glb)" = 16214164
       - name: Install Godot and matching templates
         run: |
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
