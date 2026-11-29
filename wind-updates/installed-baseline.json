@@ -5,9 +5,17 @@
   "installed_apk_bytes": 72791048,
   "installed_apk_sha256": "ed6f14685a55215ce9009689aa4cab912a5fef15d98346917f1a5ab46380ac36",
   "certificate_sha256": "46a4f709b1a2f6b069633904da9678dd83fb42b3a998e4d45153f7ad4e14d4af",
-  "certificate_source": "Installed APK META-INF/ANDROIDD.RSA PKCS#7 DER embedded certificate (730 bytes); JAR signer; verify Android signing block with apksigner before promotion",
+  "certificate_source": "Verified installed APK exact SHA256 match with GitHub Actions run 46273355478; apksigner verify Android V3.0 signer confirmed exact certificate in audit run 46291128205.",
   "installed_apk_contains_scene_updates": true,
-  "key_recovery": "not_found",
+  "key_recovery": "exact_original_build_identified_no_key_in_artifact",
   "device_update_test": "not_verified",
-  "do_not_replace_key": true
+  "do_not_replace_key": true,
+  "original_build": {
+    "run_id": 46273355478,
+    "artifact_id": 15315122565,
+    "commit_sha": "fe224dfc3ed4e9a1b00cd6216c6950a10949521d",
+    "audit_run_id": 46291128205,
+    "archived_keystores": 0,
+    "runner_key_generation": "ephemeral debug key"
+  }
 }
