@@ -1,0 +1,63 @@
+name: Archive existing Wind runtime baseline assets
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wind-baseline-assets.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: wind-runtime-baseline-assets-v1
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46245534527
+          name: wind-erosion-46245534527
+          path: wind-assets
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46238067043
+          name: Aurora-P62-Blender-bake
+          path: aurora-assets
+      - name: Archive only the two existing APP models
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" baseline/wind_mobile.glb
+          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
+          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
+          test -n "$AURORA"
+          cp "$AURORA" baseline/aurora.glb
+          python3 - <<'PY'
+          import hashlib,json,pathlib,struct
+          data={}
+          for p in sorted(pathlib.Path('baseline').glob('*.glb')):
+              b=p.read_bytes()
+              assert struct.unpack_from('<4sII',b)==(b'glTF',2,len(b))
+              data[p.name]={'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+          assert len(data)==2
+          pathlib.Path('baseline/assets.json').write_text(json.dumps(data,indent=2)+'\n')
+          PY
+          cat baseline/assets.json
+      - name: Publish versioned baseline and verify round trip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=wind-runtime-baseline-assets-v1
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" baseline/wind_mobile.glb baseline/aurora.glb baseline/assets.json --title "Existing Wind runtime baseline assets v1" --notes "Archive of the two models already packaged in the existing APP; no client or scene update manifest changes." --latest=false
+          fi
+          mkdir verified
+          gh release download "$TAG" --dir verified
+          for f in wind_mobile.glb aurora.glb assets.json; do cmp "baseline/$f" "verified/$f"; done
+          echo BASELINE_ARCHIVE_VERIFIED
