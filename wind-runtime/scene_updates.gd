@@ -39,7 +39,7 @@ func check():
 			var release = data.get("client",{})
 			if release is Dictionary and int(release.get("version_code",0)) > int(ProjectSettings.get_setting("application/config/version_code",2)):
 				var apk_url := str(release.get("url",""))
-				if apk_url.begins_with("https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/") and apk_url.ends_with(".apk"):
+				if apk_url.begins_with("https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/") and apk_url.ends_with(".apk") and str(release.get("sha256","")).length() == 64 and int(release.get("bytes",0)) > 0 and int(release.get("bytes",0)) <= 268435456:
 					system_update = release
 			for item in data.scenes:
 				if not item is Dictionary:
@@ -126,15 +126,13 @@ func install(items: Array):
 func show_client_update(release: Dictionary):
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "发现游戏系统更新"
-	dialog.dialog_text = "新版本：" + str(release.get("version_name","")) + "\n" + str(release.get("notes","")) + "\n确认后打开官方 APK 下载地址。请覆盖安装，不要卸载旧版。"
+	dialog.dialog_text = "新版本：" + str(release.get("version_name","")) + "\n" + str(release.get("notes","")) + "\n确认后在应用内下载并校验新版。请勿卸载旧版。"
 	dialog.ok_button_text = "下载新版"
 	dialog.cancel_button_text = "稍后"
 	add_child(dialog)
 	dialog.confirmed.connect(func():
-		OS.shell_open(str(release.url))
 		dialog.queue_free()
-		busy = false
-		status.text = "检查更新"
+		download_client(release)
 	)
 	dialog.canceled.connect(func():
 		dialog.queue_free()
@@ -142,3 +140,34 @@ func show_client_update(release: Dictionary):
 		status.text = "检查更新"
 	)
 	dialog.popup_centered()
+
+func download_client(release: Dictionary):
+	var folder := "user://updates"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var dest := folder.path_join("client-%d.apk" % int(release.version_code))
+	var temp := dest + ".part"
+	status.text = "下载系统更新"
+	var response := await request(str(release.url),temp)
+	var file := FileAccess.open(temp,FileAccess.READ)
+	var valid := not response.is_empty() and file != null
+	if valid:
+		valid = file.get_length() == int(release.bytes)
+	if file:
+		file.close()
+	if not valid or FileAccess.get_sha256(temp) != str(release.sha256):
+		DirAccess.remove_absolute(temp)
+		status.text = "系统包校验失败"
+		busy = false
+		return
+	if DirAccess.rename_absolute(temp,dest) != OK:
+		status.text = "系统包保存失败"
+		busy = false
+		return
+	status.text = "系统包已下载"
+	busy = false
+	var notice := AcceptDialog.new()
+	notice.title = "系统更新包已校验"
+	notice.dialog_text = "安装桥接尚未启用，暂不自动安装。原版本和存档保持不变。"
+	add_child(notice)
+	notice.confirmed.connect(notice.queue_free)
+	notice.popup_centered()
