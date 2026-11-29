@@ -3,6 +3,12 @@ var camera: Camera3D
 var player: CharacterBody3D
 var spawn := Vector3(2,8,68)
 var extent := 65.0
+var flying := false
+var jump_requested := false
+var jump_button: Button
+var fly_button: Button
+var lift := 0.0
+var eye_y := 0.0
 var world_model: Node3D
 var picker: OptionButton
 var hud: Control
@@ -37,6 +43,9 @@ func _ready():
 	add_child(camera)
 	camera.current = true
 	player = CharacterBody3D.new()
+	player.floor_snap_length = 0.55
+	player.floor_max_angle = deg_to_rad(52.0)
+	player.floor_constant_speed = true
 	add_child(player)
 	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -80,6 +89,25 @@ func _ready():
 	reset.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	reset.position = get_viewport().get_visible_rect().size - Vector2(150,100)
 	reset.pressed.connect(func(): set_mode(mode))
+	jump_button = Button.new()
+	jump_button.text = "跳跃 / 上升"
+	hud.add_child(jump_button)
+	jump_button.position = get_viewport().get_visible_rect().size - Vector2(290,190)
+	jump_button.button_down.connect(func(): jump_requested = true; lift = 1.0)
+	jump_button.button_up.connect(func(): lift = 0.0)
+	fly_button = Button.new()
+	fly_button.text = "飞行"
+	fly_button.toggle_mode = true
+	hud.add_child(fly_button)
+	fly_button.position = get_viewport().get_visible_rect().size - Vector2(290,100)
+	fly_button.toggled.connect(func(on): flying = on; player.velocity = Vector3.ZERO)
+	var down := Button.new()
+	down.text = "下降"
+	hud.add_child(down)
+	down.position = get_viewport().get_visible_rect().size - Vector2(150,190)
+	down.button_down.connect(func(): lift = -1.0)
+	down.button_up.connect(func(): lift = 0.0)
+	down.set_meta("flight_control",true)
 	stick = Control.new()
 	hud.add_child(stick)
 	stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,6 +154,15 @@ func load_world(index: int):
 	set_mode(mode)
 func set_mode(orbit: bool):
 	mode = orbit
+	flying = false
+	lift = 0.0
+	jump_requested = false
+	fly_button.set_pressed_no_signal(false)
+	fly_button.visible = not mode
+	jump_button.visible = not mode
+	for c in hud.get_children():
+		if c.has_meta("flight_control"):
+			c.visible = not mode
 	for i in range(mode_buttons.size()):
 		mode_buttons[i].set_pressed_no_signal((i == 1) == mode)
 	stick.queue_redraw()
@@ -135,6 +172,7 @@ func set_mode(orbit: bool):
 	yaw = 0
 	pitch = -0.55 if mode else -0.08
 	player.position = spawn
+	eye_y = spawn.y + 0.65
 	player.velocity = Vector3.ZERO
 	camera.position = spawn
 	update_view()
@@ -157,12 +195,27 @@ func _physics_process(delta):
 		var motion := (right * move.x - forward * move.y) * 6.0
 		player.velocity.x = motion.x
 		player.velocity.z = motion.z
-		player.velocity.y -= 9.8 * delta
+		if flying:
+			player.velocity.y = lift * 6.0
+		else:
+			if jump_requested and player.is_on_floor():
+				player.velocity.y = 5.5
+			else:
+				player.velocity.y -= 9.8 * delta
+			if player.is_on_floor() and motion.length() > 0.1:
+				var step_motion := motion * delta
+				if player.test_move(player.global_transform,step_motion):
+					var raised := player.global_transform
+					raised.origin.y += 0.45
+					if not player.test_move(player.global_transform,Vector3.UP*0.45) and not player.test_move(raised,step_motion):
+						player.position.y += 0.45
+		jump_requested = false
 		player.move_and_slide()
 		if player.position.y < spawn.y - extent * 3.0:
 			player.position = spawn
 			player.velocity = Vector3.ZERO
-		camera.position = player.position + Vector3(0,0.65,0)
+		eye_y = lerpf(eye_y,player.position.y+0.65,1.0-exp(-14.0*delta))
+		camera.position = Vector3(player.position.x,eye_y,player.position.z)
 func _unhandled_input(event):
 	if event is InputEventScreenTouch:
 		if event.pressed:
