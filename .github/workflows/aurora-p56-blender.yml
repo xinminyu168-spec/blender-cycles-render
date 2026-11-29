@@ -1,0 +1,59 @@
+name: Aurora P56 Blender terrain production
+on:
+  push:
+    branches: [aurora-p56-blender]
+    paths: ['.github/workflows/aurora-p56-blender.yml','tools/aurora_p56_terrain.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  terrain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-5.0.1-linux-x64
+          key: blender-official-5.0.1-linux-x64-v1
+      - name: Install verified Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ ! -x blender-5.0.1-linux-x64/blender ]]; then
+            archive=blender-5.0.1-linux-x64.tar.xz
+            base=https://download.blender.org/release/Blender5.0
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/blender-5.0.1.sha256" -o checksums
+            grep -F "$archive" checksums > blender.sha256
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "$base/$archive" -o "$archive" || curl -fL --retry 3 --retry-all-errors --connect-timeout 30 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.0/$archive" -o "$archive"
+            sha256sum -c blender.sha256
+            tar -xf "$archive"
+          fi
+          ./blender-5.0.1-linux-x64/blender --version
+          echo "$RUNNER_TEMP/blender-5.0.1-linux-x64" >> "$GITHUB_PATH"
+      - name: Build terrain in Blender and render Cycles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p aurora_p56_output
+          blender -b --python-exit-code 1 --python tools/aurora_p56_terrain.py 2>&1 | tee aurora_p56_output/blender.log
+          python - <<'PY'
+          import json,struct,pathlib
+          p=pathlib.Path('aurora_p56_output')
+          q=json.loads((p/'qa.json').read_text())
+          assert q['engine']=='CYCLES' and q['status']=='render_completed' and len(q['assets'])==7
+          assert (p/'P56_terrain.glb').read_bytes()[:4]==b'glTF'
+          h=(p/'P56_terrain_cycles.png').read_bytes()[:24]
+          assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(960,540)
+          assert (p/'P56_terrain.blend').stat().st_size>10000
+          print('Verified Blender-native terrain, GLB and Cycles PNG')
+          PY
+      - name: Upload assets and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aurora-P56-Blender-terrain
+          path: aurora_p56_output/
+          if-no-files-found: warn
+          retention-days: 30
