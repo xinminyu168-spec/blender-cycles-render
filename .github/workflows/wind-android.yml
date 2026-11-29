@@ -72,7 +72,7 @@ jobs:
             printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
             keytool -list -keystore ~/.android/debug.keystore -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" >/dev/null
           else
-            if [ "$REQUIRE_PERMANENT_SIGNING" = "true" ]; then
+            if [ "$REQUIRE_PERMANENT_SIGNING" = "true" ] || [ "$GITHUB_REF_NAME" = "wind-ui-v3-rc" ]; then
               echo "::error::Permanent signing secrets missing; release candidate blocked."
               exit 1
             fi
