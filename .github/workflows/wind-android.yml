@@ -21,14 +21,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46244279378
-          name: wind-erosion-46244279378
+          run-id: 46245534527
+          name: wind-erosion-46245534527
           path: wind-assets
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46238067043
+          name: Aurora-P62-Blender-bake
+          path: aurora-assets
       - name: Prepare assets
         run: |
           mkdir -p wind-runtime/assets wind-apk
           cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
           test -s wind-runtime/assets/wind_mobile.glb
+          find aurora-assets -type f
+          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
+          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
+          test -n "$AURORA"
+          cp "$AURORA" wind-runtime/assets/aurora.glb
       - name: Install Godot and matching templates
         run: |
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
