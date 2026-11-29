@@ -32,9 +32,15 @@ func check():
 	status.text = "检查中"
 	var response := await request(MANIFEST)
 	var pending: Array = []
+	var system_update: Dictionary = {}
 	if not response.is_empty():
 		var data = JSON.parse_string(response[3].get_string_from_utf8())
 		if data is Dictionary and data.get("schema") == 1 and data.get("scenes") is Array:
+			var release = data.get("client",{})
+			if release is Dictionary and int(release.get("version_code",0)) > int(ProjectSettings.get_setting("application/config/version_code",2)):
+				var apk_url := str(release.get("url",""))
+				if apk_url.begins_with("https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/") and apk_url.ends_with(".apk"):
+					system_update = release
 			for item in data.scenes:
 				if not item is Dictionary:
 					continue
@@ -54,6 +60,9 @@ func check():
 	else:
 		status.text = "检查失败，重试"
 		busy = false
+		return
+	if not system_update.is_empty():
+		show_client_update(system_update)
 		return
 	if pending.is_empty():
 		status.text = "已是最新"
@@ -113,3 +122,23 @@ func install(items: Array):
 			host.picker.add_item(str(item.get("name",str(item.file).get_basename())),idx)
 	status.text = "更新完成"
 	busy = false
+
+func show_client_update(release: Dictionary):
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "发现游戏系统更新"
+	dialog.dialog_text = "新版本：" + str(release.get("version_name","")) + "\n" + str(release.get("notes","")) + "\n确认后打开官方 APK 下载地址。请覆盖安装，不要卸载旧版。"
+	dialog.ok_button_text = "下载新版"
+	dialog.cancel_button_text = "稍后"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		OS.shell_open(str(release.url))
+		dialog.queue_free()
+		busy = false
+		status.text = "检查更新"
+	)
+	dialog.canceled.connect(func():
+		dialog.queue_free()
+		busy = false
+		status.text = "检查更新"
+	)
+	dialog.popup_centered()
