@@ -1,6 +1,11 @@
 name: Wind Android APK
 on:
   workflow_dispatch:
+    inputs:
+      require_permanent_signing:
+        description: Require permanent signing for release candidate
+        type: boolean
+        default: true
   push:
     paths:
       - 'wind-runtime/**'
@@ -54,6 +59,7 @@ jobs:
           packages: 'platform-tools'
       - name: Configure Android SDK and signing
         env:
+          REQUIRE_PERMANENT_SIGNING: ${{ inputs.require_permanent_signing }}
           WIND_KEYSTORE_B64: ${{ secrets.WIND_KEYSTORE_B64 }}
           WIND_KEYSTORE_PASSWORD: ${{ secrets.WIND_KEYSTORE_PASSWORD }}
           WIND_KEY_ALIAS: ${{ secrets.WIND_KEY_ALIAS }}
@@ -66,15 +72,19 @@ jobs:
             printf '%s' "$WIND_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
             keytool -list -keystore ~/.android/debug.keystore -storepass "$WIND_KEYSTORE_PASSWORD" -alias "$WIND_KEY_ALIAS" >/dev/null
           else
+            if [ "$REQUIRE_PERMANENT_SIGNING" = "true" ]; then
+              echo "::error::Permanent signing secrets missing; release candidate blocked."
+              exit 1
+            fi
             WIND_KEYSTORE_PASSWORD=android
             WIND_KEY_ALIAS=androiddebugkey
             echo "::warning::Temporary signing only; APK cannot be used as a stable update."
             keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
           fi
-          printf '[gd_resource type="EditorSettings" load_steps=1 format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
+          printf '[gd_resource type="EditorSettings" load_steps=1 format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "%s"\nexport/android/debug_keystore_pass = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" "$WIND_KEY_ALIAS" "$WIND_KEYSTORE_PASSWORD" > ~/.config/godot/editor_settings-4.4.tres
           cp ~/.config/godot/editor_settings-4.4.tres ~/.config/godot/editor_settings-4.4.1.tres
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          sed -i "s|^keystore/debug=.*|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|^keystore/debug_user=.*|keystore/debug_user=\"androiddebugkey\"|;s|^keystore/debug_password=.*|keystore/debug_password=\"android\"|" wind-runtime/export_presets.cfg
+          sed -i "s|^keystore/debug=.*|keystore/debug=\"$HOME/.android/debug.keystore\"|;s|^keystore/debug_user=.*|keystore/debug_user=\"\"|;s|^keystore/debug_password=.*|keystore/debug_password=\"\"|" wind-runtime/export_presets.cfg
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$WIND_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$WIND_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
