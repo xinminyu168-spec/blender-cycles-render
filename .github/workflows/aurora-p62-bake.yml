@@ -1,0 +1,82 @@
+name: Aurora P62 Blender PBR baking
+on:
+  push:
+    branches: [aurora-p56-blender]
+    paths: ['.github/workflows/aurora-p62-bake.yml','tools/aurora_p62_bake.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aurora-P61-Blender-ice
+          run-id: 46237564035
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: aurora_p61_input
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-5.0.1-linux-x64
+          key: blender-official-5.0.1-linux-x64-v1
+      - name: Install verified Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ ! -x blender-5.0.1-linux-x64/blender ]]; then
+            archive=blender-5.0.1-linux-x64.tar.xz
+            base=https://download.blender.org/release/Blender5.0
+            curl -fL --retry 3 "$base/blender-5.0.1.sha256" -o checksums
+            grep -F "$archive" checksums > blender.sha256
+            curl -fL --retry 3 "$base/$archive" -o "$archive" || curl -fL --retry 3 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender5.0/$archive" -o "$archive"
+            sha256sum -c blender.sha256
+            tar -xf "$archive"
+          fi
+          ./blender-5.0.1-linux-x64/blender --version
+          echo "$RUNNER_TEMP/blender-5.0.1-linux-x64" >> "$GITHUB_PATH"
+      - name: Bake original procedural materials and export GLB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p aurora_p62_output
+          input=$(find aurora_p61_input -name P61_Aurora.blend -print -quit)
+          test -n "$input"
+          blender -b "$input" --python-exit-code 1 --python tools/aurora_p62_bake.py 2>&1 | tee aurora_p62_output/blender.log
+      - name: Verify baked maps and embedded GLB textures
+        run: |
+          python - <<'PY'
+          import pathlib,json,struct
+          p=pathlib.Path('aurora_p62_output');q=json.loads((p/'qa.json').read_text())
+          assert q['transforms_preserved'] and q['original_meshes_preserved']==991
+          assert q['baked_objects']==15 and q['maps']==46
+          for ob in q['objects']:
+              for kind,m in ob['maps'].items():
+                  h=(p/'textures'/m['file']).read_bytes()[:24]
+                  assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(m['size'],m['size'])
+                  assert m['max']>.025
+          b=(p/'P62_Aurora_mobile.glb').read_bytes()
+          assert b[:4]==b'glTF' and len(b)==struct.unpack_from('<I',b,8)[0]
+          j=json.loads(b[20:20+struct.unpack_from('<I',b,12)[0]])
+          mats=[m for m in j['materials'] if m.get('name','').startswith('P62 baked ')]
+          assert len(mats)==15
+          for m in mats:
+              pbr=m['pbrMetallicRoughness']
+              assert 'baseColorTexture' in pbr and 'metallicRoughnessTexture' in pbr and 'normalTexture' in m,m['name']
+          assert all('bufferView' in im for im in j['images'])
+          assert j.get('animations')
+          h=(p/'P62_baked_preview.png').read_bytes()[:24]
+          assert h[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',h[16:24])==(960,540)
+          print('Validated 46 native bake maps, 15 textured GLB materials and preserved animations')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aurora-P62-Blender-bake
+          path: aurora_p62_output/
+          if-no-files-found: warn
+          retention-days: 30
