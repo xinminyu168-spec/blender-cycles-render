@@ -1,0 +1,88 @@
+name: Publish approved scene
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Source workflow run ID
+        required: true
+      artifact:
+        description: Source artifact name
+        required: true
+      filename:
+        description: GLB basename in artifact
+        required: true
+      display_name:
+        description: Scene display name
+        required: true
+      approve_public_release:
+        description: Confirm asset is approved for public distribution
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: wind-scene-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: inputs.approve_public_release == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.run_id }}
+          name: ${{ inputs.artifact }}
+          path: incoming
+      - name: Validate scene
+        env:
+          FILENAME: ${{ inputs.filename }}
+        run: |
+          python3 - <<'PY'
+          import os,pathlib,struct,shutil,re
+          name=os.environ['FILENAME']
+          assert re.fullmatch(r'[A-Za-z0-9_-]+\.glb',name)
+          files=[p for p in pathlib.Path('incoming').rglob(name) if p.is_file()]
+          assert len(files)==1
+          p=files[0]
+          assert 12 <= p.stat().st_size <= 268435456
+          with p.open('rb') as f:
+              magic,version,size=struct.unpack('<4sII',f.read(12))
+          assert magic==b'glTF' and version==2 and size==p.stat().st_size
+          pathlib.Path('publish').mkdir()
+          shutil.copyfile(p,pathlib.Path('publish')/name)
+          PY
+      - name: Publish immutable asset and update index
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILENAME: ${{ inputs.filename }}
+          DISPLAY_NAME: ${{ inputs.display_name }}
+        run: |
+          set -euo pipefail
+          TAG="wind-scene-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          export TAG
+          gh release create "$TAG" "publish/$FILENAME" --title "$DISPLAY_NAME" --notes "Approved scene resource"
+          python3 - <<'PY'
+          import os,json,pathlib,hashlib
+          name=os.environ['FILENAME']
+          p=pathlib.Path('publish')/name
+          h=hashlib.sha256()
+          with p.open('rb') as f:
+              for b in iter(lambda:f.read(1048576),b''): h.update(b)
+          index=pathlib.Path('wind-updates/manifest.json')
+          data=json.loads(index.read_text())
+          assert data['schema']==1
+          data['scenes']=[x for x in data['scenes'] if x['file']!=name]
+          data['scenes'].append(dict(file=name,name=os.environ['DISPLAY_NAME'],bytes=p.stat().st_size,sha256=h.hexdigest(),url='https://github.com/'+os.environ['GITHUB_REPOSITORY']+'/releases/download/'+os.environ['TAG']+'/'+name))
+          index.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wind-updates/manifest.json
+          git commit -m "Publish approved scene resource"
+          git pull --rebase origin main
+          git push origin HEAD:main
