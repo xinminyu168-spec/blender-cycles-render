@@ -1,0 +1,56 @@
+name: Audit installed Wind APK provenance
+on:
+  push:
+    branches: [wind-ui-v3-rc]
+    paths:
+      - '.github/workflows/wind-installed-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Compare historical build artifacts to device APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          for ID in 46273355478 46273352360 46273343927; do
+            gh run download "$ID" -R "$GITHUB_REPOSITORY" -n wind-android -D "audit/$ID"
+          done
+          python3 - <<'PY'
+          import pathlib, hashlib, zipfile
+          target = "ed6f14685a55215ce9009689aa4cab912a5fef15d98346917f1a5ab46380ac36"
+          found = []
+          for directory in pathlib.Path("audit").iterdir():
+              files = list(directory.rglob("wind.apk"))
+              assert len(files) == 1, directory
+              p = files[0]
+              h = hashlib.file_digest(p.open("rb"), "sha256").hexdigest()
+              with zipfile.ZipFile(p) as z:
+                  update_script = "assets/scene_updates.gdc" in z.namelist()
+              backups = [str(x.relative_to(directory)) for x in directory.rglob("*") if x.is_file() and x.suffix.lower() in (".jks",".keystore",".p12",".pfx")]
+              print("RUN", directory.name, "BYTES", p.stat().st_size, "SHA256", h, "SCENE_UPDATER", update_script, "KEYSTORE_ARTIFACT_COUNT", len(backups))
+              if h == target:
+                  found.append((directory.name, p))
+          print("EXACT_MATCH_COUNT", len(found))
+          for run, path in found:
+              print("EXACT_INSTALLED_APK_RUN", run)
+              pathlib.Path("audit/matched-path.txt").write_text(str(path))
+          PY
+      - name: Inspect exact APK signing and manifest
+        run: |
+          set -euo pipefail
+          if [ ! -f audit/matched-path.txt ]; then
+            echo 'No matching historical APK in selected runs.'
+            exit 0
+          fi
+          P=$(cat audit/matched-path.txt)
+          B=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          test -n "$B"
+          "$B" verify --verbose --print-certs "$P"
+          "$(dirname "$B")/aapt" dump badging "$P" | head -12
+          "$(dirname "$B")/aapt" dump xmltree "$P" AndroidManifest.xml | grep -E 'debuggable|allowBackup|fullBackupContent|dataExtractionRules|REQUEST_INSTALL_PACKAGES' || true
