@@ -72,7 +72,7 @@ func install(items: Array):
 	for item in items:
 		status.text = "下载 " + str(item.file)
 		var dest := "user://scenes/".path_join(str(item.file))
-		var temp := dest + ".part"
+		var temp := dest + ".part.glb"
 		var response := await request(str(item.url),temp)
 		var file := FileAccess.open(temp,FileAccess.READ)
 		var valid := not response.is_empty() and file != null
@@ -92,10 +92,21 @@ func install(items: Array):
 			status.text = "模型无效"
 			busy = false
 			return
+		var backup := dest + ".bak"
+		if FileAccess.file_exists(dest):
+			DirAccess.remove_absolute(backup)
+			if DirAccess.rename_absolute(dest,backup) != OK:
+				DirAccess.remove_absolute(temp)
+				status.text = "备份失败"
+				busy = false
+				return
 		if DirAccess.rename_absolute(temp,dest) != OK:
+			if FileAccess.file_exists(backup):
+				DirAccess.rename_absolute(backup,dest)
 			status.text = "保存失败"
 			busy = false
 			return
+		DirAccess.remove_absolute(backup)
 		if not host.paths.has(dest):
 			var idx: int = host.paths.size()
 			host.paths.append(dest)
