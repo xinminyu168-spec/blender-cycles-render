@@ -170,3 +170,20 @@ for o in selected: o.select_set(True)
 bpy.context.view_layer.objects.active=selected[0]
 bpy.ops.export_scene.gltf(filepath='wind-output/wind_mobile.glb',use_selection=True)
 assert os.path.getsize('wind-output/wind_mobile.glb')>0
+
+# P10: matched-camera material parity reference and geometry budget report.
+import json
+from collections import Counter
+sc.render.filepath='wind-output/preview_mobile_materials.png'
+bpy.ops.render.render(write_still=True)
+meshes={o.data.name:o.data for o in selected if o.type=='MESH'}
+for d in meshes.values(): d.calc_loop_triangles()
+counts=Counter(o.data.name for o in selected if o.type=='MESH')
+report={'mesh_instances':sum(counts.values()),'unique_meshes':len(meshes),
+        'unique_triangles':sum(len(d.loop_triangles) for d in meshes.values()),
+        'instanced_triangles':sum(len(d.loop_triangles)*counts[n] for n,d in meshes.items()),
+        'mobile_glb_bytes':os.path.getsize('wind-output/wind_mobile.glb'),
+        'reference_renderer':'Cycles CPU; not Android performance measurement',
+        'texture_files':{n:os.path.getsize('wind-output/'+n) for n in os.listdir('wind-output') if n.endswith('.png')},
+        'comparison':['preview.png','preview_mobile_materials.png']}
+with open('wind-output/quality_report.json','w') as fp: json.dump(report,fp,indent=2)
