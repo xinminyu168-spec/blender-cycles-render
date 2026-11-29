@@ -135,3 +135,38 @@ for name,source in [('sand',sand),('sandstone',rock)]:
 sc.cycles.samples=32
 
 sc.render.filepath='wind-output/preview.png'; bpy.ops.render.render(write_still=True)
+
+# Mobile variant: preserve the original procedural .blend and preview.
+from mathutils import Vector
+mobile={}
+for name in ('sand','sandstone'):
+    m=bpy.data.materials.new('Mobile_'+name); m.use_nodes=True
+    n=m.node_tree.nodes; l=m.node_tree.links; p=n.get('Principled BSDF')
+    for channel in ('basecolor','normal','roughness'):
+        im=bpy.data.images.load(os.path.abspath('wind-output/'+name+'_'+channel+'.png'),check_existing=True)
+        im.colorspace_settings.name='sRGB' if channel=='basecolor' else 'Non-Color'
+        t=n.new('ShaderNodeTexImage'); t.image=im; t.extension='REPEAT'
+        if channel=='normal':
+            normal=n.new('ShaderNodeNormalMap'); l.new(t.outputs['Color'],normal.inputs['Color']); l.new(normal.outputs['Normal'],p.inputs['Normal'])
+        else: l.new(t.outputs['Color'],p.inputs['Base Color' if channel=='basecolor' else 'Roughness'])
+    mobile[name]=m
+seen=set()
+for o in selected:
+    if o.type!='MESH' or o.data.name in seen: continue
+    d=o.data; seen.add(d.name)
+    is_sand=o.name=='Dunes'
+    uv=d.uv_layers.active or d.uv_layers.new(name='MobileUV')
+    for poly in d.polygons:
+        axis=max(range(3),key=lambda i:abs(poly.normal[i]))
+        for li in poly.loop_indices:
+            co=d.vertices[d.loops[li].vertex_index].co
+            if is_sand or axis==2: u,v=co.x,co.y
+            elif axis==0: u,v=co.y,co.z
+            else: u,v=co.x,co.z
+            uv.data[li].uv=(u/4,v/4)
+    d.materials.clear(); d.materials.append(mobile['sand' if is_sand else 'sandstone'])
+bpy.ops.object.select_all(action='DESELECT')
+for o in selected: o.select_set(True)
+bpy.context.view_layer.objects.active=selected[0]
+bpy.ops.export_scene.gltf(filepath='wind-output/wind_mobile.glb',use_selection=True)
+assert os.path.getsize('wind-output/wind_mobile.glb')>0
