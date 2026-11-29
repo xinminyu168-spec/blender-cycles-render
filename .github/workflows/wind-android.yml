@@ -59,11 +59,22 @@ jobs:
           test -s ~/.android/debug.keystore
           test -s ~/.config/godot/editor_settings-4.4.tres
           adb start-server
+      - name: Minimal Android export smoke test
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/wind-smoke
+          printf 'config_version=5\n[application]\nconfig/name="Smoke"\nrun/main_scene="res://main.tscn"\n[rendering]\nrenderer/rendering_method="mobile"\n' > /tmp/wind-smoke/project.godot
+          printf '[gd_scene format=3]\n[node name="Smoke" type="Node3D"]\n' > /tmp/wind-smoke/main.tscn
+          cp wind-runtime/export_presets.cfg /tmp/wind-smoke/
+          godot --headless --path /tmp/wind-smoke --editor --import
+          godot --headless --verbose --path /tmp/wind-smoke --export-debug Android "$PWD/wind-apk/smoke.apk" 2>&1 | tee wind-apk/smoke.log
+          test -s wind-apk/smoke.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/smoke.apk
       - name: Import and export
         run: |
           set -o pipefail
           godot --headless --path wind-runtime --editor --import 2>&1 | tee wind-apk/import.log
-          godot --headless --path wind-runtime --export-debug Android "$PWD/wind-apk/wind.apk" 2>&1 | tee wind-apk/export.log
+          godot --headless --verbose --path wind-runtime --export-debug Android "$PWD/wind-apk/wind.apk" 2>&1 | tee wind-apk/export.log
           test -s wind-apk/wind.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify wind-apk/wind.apk
       - uses: actions/upload-artifact@v4
