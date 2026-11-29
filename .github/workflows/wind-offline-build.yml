@@ -19,28 +19,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46245534527
-          name: wind-erosion-46245534527
-          path: wind-assets
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46238067043
-          name: Aurora-P62-Blender-bake
-          path: aurora-assets
-      - name: Prepare assets
+      - name: Restore immutable base assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir -p wind-runtime/assets wind-apk
-          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
-          test -s wind-runtime/assets/wind_mobile.glb
-          find aurora-assets -type f
-          AURORA="$(find aurora-assets -iname '*mobile*.glb' -print -quit)"
-          if [ -z "$AURORA" ]; then AURORA="$(find aurora-assets -iname '*.glb' -print -quit)"; fi
-          test -n "$AURORA"
-          cp "$AURORA" wind-runtime/assets/aurora.glb
+          gh release download wind-base-assets-v030 -R "$GITHUB_REPOSITORY" -D wind-runtime/assets
+          cd wind-runtime/assets
+          sha256sum -c SHA256SUMS
+          printf '%s\n' 'b901913ec34b40e4a47d460670c9a7d17f9554b5365acc2187fa7fe92460b3c4  wind_mobile.glb' '4de109a17b972aaee5938ec400bd02d485d83f2f4e3b8d6c3f3779c6b0154368  aurora.glb' | sha256sum -c -
+          rm SHA256SUMS
       - name: Install Godot and matching templates
         run: |
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
