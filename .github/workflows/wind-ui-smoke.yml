@@ -1,0 +1,43 @@
+name: Wind UI independent smoke test
+on:
+  push:
+    branches: [wind-ui-v3-rc]
+    paths:
+      - 'wind-runtime/**'
+      - '.github/workflows/wind-ui-smoke.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46245534527
+          name: wind-erosion-46245534527
+          path: wind-assets
+      - name: Prepare real scene and engine
+        run: |
+          set -euo pipefail
+          mkdir -p wind-runtime/assets
+          cp "$(find wind-assets -name wind_mobile.glb -print -quit)" wind-runtime/assets/
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Import and execute UI test
+        run: |
+          set -euo pipefail
+          godot --headless --path wind-runtime --editor --import 2>&1 | tee /tmp/import.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' /tmp/import.log
+          timeout 120 godot --headless --path wind-runtime --resolution 1280x720 --script res://ui_smoke.gd -- --ui-smoke 2>&1 | tee /tmp/ui.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:|UI_SMOKE_FAIL' /tmp/ui.log
+          grep -q UI_SMOKE_ALL_PASS /tmp/ui.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wind-ui-smoke-logs
+          path: /tmp/*.log

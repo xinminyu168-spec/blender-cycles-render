@@ -1,0 +1,58 @@
+extends SceneTree
+
+func _initialize():
+	run.call_deferred()
+
+func verify(ok: bool, label: String) -> bool:
+	if not ok:
+		push_error("UI_SMOKE_FAIL " + label)
+		quit(1)
+		return false
+	print("UI_SMOKE_PASS " + label)
+	return true
+
+func run():
+	var app = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	await process_frame
+	if not verify(is_instance_valid(app.world_model),"world loaded"):
+		return
+	if not verify(app.picker.item_count >= 1,"scene picker"):
+		return
+	app.set_mode(true)
+	if not verify(not app.jump_button.visible and not app.fly_button.visible,"orbit controls"):
+		return
+	app.set_mode(false)
+	app.fly_button.button_pressed = true
+	if not verify(app.down_button.visible,"flight controls"):
+		return
+	app.fly_button.button_pressed = false
+	if not verify(not app.down_button.visible,"walk controls"):
+		return
+	app.set_immersive(true)
+	if not verify(app.restore_hud.visible and not app.top_bar.visible,"immersive enter"):
+		return
+	app.set_immersive(false)
+	if not verify(not app.restore_hud.visible and app.top_bar.visible,"immersive exit"):
+		return
+	var touch := InputEventScreenTouch.new()
+	touch.index = 4
+	touch.pressed = true
+	touch.position = root.get_visible_rect().size * Vector2(0.1,0.8)
+	app._unhandled_input(touch)
+	if not verify(app.move_id == 4,"move touch claimed"):
+		return
+	touch.pressed = false
+	app._input(touch)
+	if not verify(app.move_id == -1 and app.move == Vector2.ZERO,"GUI-consumed release recovery"):
+		return
+	app.on_setting(1)
+	if not verify(not app.sunlight.shadow_enabled,"shadow toggle"):
+		return
+	var old = app.world_model
+	app.load_world(-1)
+	if not verify(app.world_model == old,"invalid scene preserves current"):
+		return
+	print("UI_SMOKE_ALL_PASS")
+	quit(0)
