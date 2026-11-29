@@ -1,0 +1,26 @@
+name: Godot 4.4.1 public toolchain bootstrap
+on:
+  push:
+    branches: [lightweave-engine-lab]
+    paths: ['.github/workflows/lightweave-engine-bootstrap.yml']
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download pinned official engine
+        run: |
+          set -euo pipefail
+          curl -fL --retry 2 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o godot.zip
+          unzip -q godot.zip
+          ./Godot_v4.4.1-stable_linux.x86_64 --version
+          sha256sum godot.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-4.4.1-official-linux
+          path: |
+            godot.zip
+            SHA256SUMS
+          retention-days: 7
