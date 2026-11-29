@@ -125,7 +125,12 @@ func _ready():
 	var folder := DirAccess.open(local_assets)
 	if folder:
 		for filename in folder.get_files():
-			if filename.get_extension().to_lower() == "glb":
+			if filename.ends_with(".glb.bak"):
+				var original := local_assets.path_join(filename.trim_suffix(".bak"))
+				if not FileAccess.file_exists(original):
+					DirAccess.rename_absolute(local_assets.path_join(filename),original)
+		for filename in folder.get_files():
+			if filename.get_extension().to_lower() == "glb" and not filename.ends_with(".part.glb"):
 				var idx := paths.size()
 				paths.append(local_assets.path_join(filename))
 				picker.add_item(filename.get_basename(),idx)
