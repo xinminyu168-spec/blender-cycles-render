@@ -5,21 +5,38 @@ on:
       - '.github/workflows/wind-erosion.yml'
       - 'wind-erosion/**'
   workflow_dispatch:
+concurrency:
+  group: wind-erosion-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y blender
-          blender --version
-      - run: |
-          mkdir -p wind-output
-          blender -b -t 4 --python-exit-code 1 --python wind-erosion/build.py
-      - uses: actions/upload-artifact@v4
+      - run: mkdir -p wind-output
+      - uses: actions/cache@v4
         with:
-          name: wind-erosion
+          path: ~/blender-5.0.1-linux-x64
+          key: blender-5.0.1-linux-x64
+      - name: Install pinned Blender
+        run: |
+          set -o pipefail
+          if [ ! -x "$HOME/blender-5.0.1-linux-x64/blender" ]; then
+            curl --fail --location --retry 3 https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz -o /tmp/blender.tar.xz
+            tar -xJf /tmp/blender.tar.xz -C "$HOME"
+          fi
+          "$HOME/blender-5.0.1-linux-x64/blender" --version | tee wind-output/version.txt
+      - name: Build scene
+        run: |
+          set -o pipefail
+          "$HOME/blender-5.0.1-linux-x64/blender" -b -t 4 --python-exit-code 1 --python wind-erosion/build.py 2>&1 | tee wind-output/build.log
+          test -s wind-output/wind.blend
+          test -s wind-output/wind.glb
+          test -s wind-output/preview.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wind-erosion-${{ github.run_id }}
           path: wind-output/
-          if-no-files-found: error
+          if-no-files-found: warn
