@@ -14,7 +14,7 @@ var fingers := {}
 var move := Vector2.ZERO
 var move_id := -1
 var start := Vector2.ZERO
-var paths := ["res://assets/wind_mobile.glb", "res://assets/aurora.glb"]
+var paths := ["res://assets/wind_mobile.glb", "res://assets/aurora.glb", "res://assets/lava.glb"]
 func _ready():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -52,7 +52,9 @@ func _ready():
 	picker.add_item("风蚀之境",0)
 	if ResourceLoader.exists(paths[1]):
 		picker.add_item("永冻之境",1)
-	picker.item_selected.connect(load_world)
+	if ResourceLoader.exists(paths[2]):
+		picker.add_item("熔岩之心",2)
+	picker.item_selected.connect(func(i): load_world(picker.get_item_id(i)))
 	for i in range(2):
 		var b := Button.new()
 		b.text = ["第一人称","上帝视角"][i]
