@@ -45,6 +45,26 @@ jobs:
               assert re.fullmatch(r'[a-f0-9]{64}',x['sha256'])
               assert 12<=x['bytes']<=268435456
           PY
+      - name: Verify published resource bytes
+        run: |
+          python3 - <<'PY'
+          import json,hashlib,urllib.request,struct
+          prefix='https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/'
+          for x in json.load(open('wind-updates/manifest.json'))['scenes']:
+              assert x['url'].startswith(prefix)
+              h=hashlib.sha256(); n=0
+              with urllib.request.urlopen(x['url'],timeout=120) as r:
+                  header=r.read(12)
+                  magic,version,size=struct.unpack('<4sII',header)
+                  assert magic==b'glTF' and version==2 and size==x['bytes']
+                  h.update(header); n=12
+                  while True:
+                      b=r.read(1048576)
+                      if not b: break
+                      n+=len(b); assert n<=x['bytes']; h.update(b)
+              assert n==x['bytes'] and h.hexdigest()==x['sha256'], x['file']
+              print('Verified:',x['file'],n)
+          PY
   publish:
     needs: validate
     if: github.event_name == 'workflow_dispatch' && inputs.approve_public_release == true
