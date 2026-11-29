@@ -119,6 +119,22 @@ bpy.ops.mesh.primitive_cube_add(size=1,location=(0,15,18))
 fog=bpy.context.object; fog.name='Atmospheric dust'; fog.dimensions=(220,270,45)
 fm=bpy.data.materials.new('Dust volume'); fm.use_nodes=True; fn=fm.node_tree.nodes; fl=fm.node_tree.links; fn.clear(); out=fn.new('ShaderNodeOutputMaterial'); vol=fn.new('ShaderNodeVolumePrincipled'); vol.inputs['Density'].default_value=.0035; vol.inputs['Color'].default_value=(.75,.58,.38,1); vol.inputs['Anisotropy'].default_value=.35; fl.new(vol.outputs['Volume'],out.inputs['Volume']); fog.data.materials.append(fm)
 sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.render.resolution_x=1280; sc.render.resolution_y=720; sc.render.resolution_percentage=100
+# P12: physically consistent sun/sky direction and cinematic color management.
+elevation=math.radians(22)
+azimuth=math.radians(130)
+direction=Vector((math.cos(elevation)*math.cos(azimuth),math.cos(elevation)*math.sin(azimuth),math.sin(elevation)))
+sun.rotation_euler=(-direction).to_track_quat('-Z','Y').to_euler()
+sun.data.angle=math.radians(.65)
+sun.data.color=(1.0,.84,.65)
+sky.sun_elevation=elevation
+sky.sun_rotation=azimuth
+sc.view_settings.view_transform='AgX'
+sc.view_settings.exposure=0.0
+sc.cycles.samples=64
+# Export lighting settings separately for real-time engines.
+import json
+with open('wind-output/lighting.json','w') as fp:
+    json.dump({'sun_direction_blender':list(direction),'sun_color':list(sun.data.color),'sun_energy_blender':sun.data.energy,'sun_angular_diameter_degrees':.65,'sky_elevation_degrees':22,'sky_azimuth_degrees':130,'view_transform':'AgX','exposure_ev':0,'fog_density':.0035,'note':'Engine-specific light intensity conversion required'},fp,indent=2)
 bpy.ops.wm.save_as_mainfile(filepath='wind-output/wind.blend')
 bpy.ops.object.select_all(action='DESELECT')
 for o in sc.objects:
@@ -149,7 +165,7 @@ for name,source in [('sand',sand),('sandstone',rock)]:
         img.file_format='PNG'; img.save()
         nodes.remove(node)
     bpy.data.objects.remove(plane,do_unlink=True)
-sc.cycles.samples=32
+sc.cycles.samples=64
 
 sc.render.filepath='wind-output/preview.png'; bpy.ops.render.render(write_still=True)
 
