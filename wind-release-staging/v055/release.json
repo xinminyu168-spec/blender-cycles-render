@@ -1,0 +1,58 @@
+{
+  "parts": [
+    {
+      "id": "1jzW2_kFlXvTEBYjJw4TQR-3feSj7En_W",
+      "name": "wind054.part00.bin",
+      "bytes": 33554432,
+      "sha256": "7f3f4bfa87391c8cf16bdd6c0479a858b0881d32370df26ed3290a4a2675c308"
+    },
+    {
+      "id": "1gswYPB3WrfLqgg-Jj2lg-OYZ_6u2v96r",
+      "name": "wind054.part01.bin",
+      "bytes": 33554432,
+      "sha256": "fa26c96ac4c917d59887bc5df7751452856d1455cb0d0a803e905d34ae169353"
+    },
+    {
+      "id": "1_Ui4U6qZMvgPxr0MW9pJmVAGgcEtpW_z",
+      "name": "wind054.part02.bin",
+      "bytes": 33554432,
+      "sha256": "ab4489d9da1be47ce36776124236e5d22d514554eb941a21bc27279f7474aff2"
+    },
+    {
+      "id": "1FMI75Ep9dMFOdEKBLDHMxrZ4NExflGt4",
+      "name": "wind054.part03.bin",
+      "bytes": 33554432,
+      "sha256": "a1307ac763583b54dacdd0744cbda3d4e5647c39613bcc2b98ab9cc0c57bb938"
+    },
+    {
+      "id": "1F_PIlM3LQdJ7xXsCULZs_0pbhp8yEcQo",
+      "name": "wind054.part04.bin",
+      "bytes": 33554432,
+      "sha256": "8858cac21954d3ce99165826299e4828a965d04a0158aa9a110171eb1dd6ce92"
+    },
+    {
+      "id": "1L1z9F8l_QuFLkbNl3BHEWi9_0CyNuxQN",
+      "name": "wind054.part05.bin",
+      "bytes": 33554432,
+      "sha256": "816e905a20a9b699f1329403382e297743f91d663e7990889b069804b17f8d08"
+    },
+    {
+      "id": "1X8zkoEbrFDByC_aD5PwNbqjrQZqa7eAV",
+      "name": "wind054.part06.bin",
+      "bytes": 33554432,
+      "sha256": "194ee9bd383fc64c6fdf61b98981a0a4c4612b161bc954e5cc63a2b62b08c39c"
+    },
+    {
+      "id": "1ZOrBmxNjymJAUeVmlRgugG6Z1gd52ugo",
+      "name": "wind054.part07.bin",
+      "bytes": 33400245,
+      "sha256": "5285b2cce284523f182f75257db8aed0a872fb547296f0b6258afc12d9c7292e"
+    }
+  ],
+  "base_sha256": "9033c93b61dac33f415349db7477845423efae672610e97cd3694ecab41e4256",
+  "target_sha256": "f2bc6b86cd651351ef07e44dfdeaa73395b85111fc40e617ef07c2174ca1162b",
+  "target_bytes": 268306011,
+  "certificate_sha256": "33dc6a76064d322a011e8ec4e53c3a7acd5bfd9b0ae73b9e01762e09ff30080d",
+  "version_code": 28,
+  "version_name": "0.55"
+}

@@ -1,0 +1,69 @@
+name: Stage verified Wind V0.55 OTA release
+on:
+  push:
+    branches: [release/wind-v055-ota]
+    paths: ['wind-release-staging/v055/**', '.github/workflows/wind-v055-stage.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wind-v055-ota
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'xinminyu168-spec/blender-cycles-render' && github.ref == 'refs/heads/release/wind-v055-ota'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct exact locally signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/wind-transport
+          /tmp/wind-transport/bin/pip -q install gdown==5.2.0
+          /tmp/wind-transport/bin/python wind-release-staging/v055/reconstruct.py
+      - name: Verify original release signer and Android version
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=out-v055/WindErosion_0.55.apk
+          tools_dir="$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1 | xargs dirname)"
+          test -x "$tools_dir/apksigner"
+          "$tools_dir/apksigner" verify --verbose --print-certs "$p" | tee out-v055/signature.txt
+          grep -q '33dc6a76064d322a011e8ec4e53c3a7acd5bfd9b0ae73b9e01762e09ff30080d' out-v055/signature.txt
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out-v055/signature.txt
+          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' out-v055/signature.txt
+          "$tools_dir/aapt" dump badging "$p" > out-v055/badging.txt
+          grep -q "name='com.xs.winderosion' versionCode='28' versionName='0.55'" out-v055/badging.txt
+      - name: Stage immutable APK on existing update repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=wind-v055-update-center
+          p=out-v055/WindErosion_0.55.apk
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Existing immutable release: verify, do not overwrite"
+          else
+            gh release create "$tag" "$p" --target "$GITHUB_SHA" --prerelease --latest=false --title "风浊 V0.55 游戏内更新中心 · 测试候选" --notes "Original package and certificate, desktop engine tested. Physical Android installation pending. This release does not change the live update manifest."
+          fi
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/WindErosion_0.55.apk"
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 "$url" -o out-v055/downloaded.apk
+          echo "f2bc6b86cd651351ef07e44dfdeaa73395b85111fc40e617ef07c2174ca1162b  out-v055/downloaded.apk" | sha256sum -c -
+          test "$(stat -c %s out-v055/downloaded.apk)" -eq 268306011
+          echo "PUBLIC_DOWNLOAD_EXACT_MATCH $url"
+          echo "$url" > out-v055/download-url.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wind-v055-stage-evidence
+          path: |
+            out-v055/signature.txt
+            out-v055/badging.txt
+            out-v055/download-url.txt
+          if-no-files-found: warn
+          retention-days: 14
