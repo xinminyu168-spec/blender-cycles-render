@@ -1,0 +1,64 @@
+name: Stage verified Wind V0.56 OTA release
+on:
+  push:
+    branches: [release/wind-v056-ota]
+    paths: ['wind-release-staging/v056/**', '.github/workflows/wind-v056-stage.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wind-v056-ota
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'xinminyu168-spec/blender-cycles-render' && github.ref == 'refs/heads/release/wind-v056-ota'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruct the exact signed 0.56 APK from verified 0.55
+        run: python3 wind-release-staging/v056/reconstruct.py
+      - name: Verify original signer, package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=out-v056/WindErosion_0.56.apk
+          d="$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -1 | xargs dirname)"
+          test -x "$d/apksigner"
+          "$d/apksigner" verify --verbose --print-certs "$p" | tee out-v056/signature.txt
+          grep -Fq '33dc6a76064d322a011e8ec4e53c3a7acd5bfd9b0ae73b9e01762e09ff30080d' out-v056/signature.txt
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' out-v056/signature.txt
+          grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' out-v056/signature.txt
+          "$d/aapt" dump badging "$p" > out-v056/badging.txt
+          grep -Fq "name='com.xs.winderosion' versionCode='29' versionName='0.56'" out-v056/badging.txt
+      - name: Stage release and verify public download before manifest switch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=wind-v056-activity-fix
+          p=out-v056/WindErosion_0.56.apk
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Existing immutable release; verify without overwrite"
+          else
+            gh release create "$tag" "$p" --target "$GITHUB_SHA" --prerelease --latest=false --title "风浊 V0.56 活动场景入口修复" --notes "原包名及签名；Godot 场景入口及返回测试通过；安卓实机待验收。本步骤不改线上更新清单。"
+          fi
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/WindErosion_0.56.apk"
+          curl -fL --retry 3 --connect-timeout 20 --max-time 300 "$url" -o out-v056/downloaded.apk
+          echo "3ca7c2e7e2041c2c826e31d00b1f65d6a9e230fb76c24d1a73571ae01636c1c6  out-v056/downloaded.apk" | sha256sum -c -
+          test "$(stat -c %s out-v056/downloaded.apk)" -eq 268306008
+          echo "$url" > out-v056/download-url.txt
+          echo "PUBLIC_DOWNLOAD_EXACT_MATCH $url"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wind-v056-stage-evidence
+          path: |
+            out-v056/signature.txt
+            out-v056/badging.txt
+            out-v056/download-url.txt
+          if-no-files-found: warn
+          retention-days: 14
