@@ -1,0 +1,33 @@
+name: Isolated R14 Android verification tools
+on:
+  push:
+    branches: [preview/godot-4.4.1-toolchain-r10]
+    paths: ['.github/workflows/wanyan-android-tools-r14.yml']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Recover installed public SDK build tools (no signing material)
+        shell: bash
+        run: |
+          set -euo pipefail
+          D="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$D/apksigner" ]; then
+            sdkmanager "build-tools;35.0.0"
+          fi
+          "$D/apksigner" version
+          "$D/aapt" version
+          mkdir -p /tmp/r14-tools
+          cp -a "$D/apksigner" "$D/aapt" "$D/zipalign" "$D/lib" /tmp/r14-tools/
+          if [ -d "$D/lib64" ]; then cp -a "$D/lib64" /tmp/r14-tools/; fi
+          if [ -d "$D/lib" ]; then find /tmp/r14-tools -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/r14-tools.sha256; fi
+          tar -czf /tmp/r14-android-tools.tgz -C /tmp r14-tools r14-tools.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r14-android-verification-tools
+          path: /tmp/r14-android-tools.tgz
+          retention-days: 3
+          compression-level: 0
