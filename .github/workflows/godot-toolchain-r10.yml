@@ -1,0 +1,31 @@
+name: Isolated Godot 4.4.1 toolchain recovery
+on:
+  push:
+    branches: [preview/godot-4.4.1-toolchain-r10]
+    paths: ['.github/workflows/godot-toolchain-r10.yml']
+permissions:
+  contents: read
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download pinned official Linux archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot-r10 /tmp/godot-r10-bin
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot-r10/godot.zip
+          test "$(stat -c %s /tmp/godot-r10/godot.zip)" = 62203199
+          cd /tmp/godot-r10
+          sha256sum godot.zip > SHA256SUMS
+          unzip -t godot.zip
+          unzip -q godot.zip -d /tmp/godot-r10-bin
+          /tmp/godot-r10-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --version | tee version.txt
+          grep -q '^4.4.1.stable' version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-4.4.1-linux-toolchain
+          path: /tmp/godot-r10/
+          retention-days: 3
+          compression-level: 0
