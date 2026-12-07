@@ -1,0 +1,29 @@
+name: Isolated R12 existing baseline recovery
+on:
+  push:
+    branches: [preview/godot-4.4.1-toolchain-r10]
+    paths: ['.github/workflows/wanyan-baseline-r12.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve already public immutable baseline models
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/r12-baseline
+          cd /tmp/r12-baseline
+          BASE="https://github.com/xinminyu168-spec/blender-cycles-render/releases/download/wind-runtime-baseline-assets-v1"
+          curl -fL --retry 3 "$BASE/wind_mobile.glb" -o wind_mobile.glb
+          curl -fL --retry 3 "$BASE/aurora.glb" -o aurora.glb
+          printf '%s  %s\n' b901913ec34b40e4a47d460670c9a7d17f9554b5365acc2187fa7fe92460b3c4 wind_mobile.glb 4de109a17b972aaee5938ec400bd02d485d83f2f4e3b8d6c3f3779c6b0154368 aurora.glb > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r12-existing-baselines
+          path: /tmp/r12-baseline/
+          retention-days: 3
+          compression-level: 0
