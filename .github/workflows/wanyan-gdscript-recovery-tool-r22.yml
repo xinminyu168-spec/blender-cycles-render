@@ -1,0 +1,28 @@
+name: Isolated R22 public GDScript recovery tool
+on:
+  push:
+    branches: [preview/godot-4.4.1-toolchain-r10]
+    paths: ['.github/workflows/wanyan-gdscript-recovery-tool-r22.yml']
+permissions:
+  contents: read
+jobs:
+  retrieve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Download public pinned GDRE Tools release only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/r22-gdre
+          cd /tmp/r22-gdre
+          curl -fL --retry 2 --max-time 120 https://github.com/GDRETools/gdsdecomp/releases/download/v2.7.4/GDRE_tools-v2.7.4-linux.zip -o GDRE_tools-v2.7.4-linux.zip
+          test "$(stat -c%s GDRE_tools-v2.7.4-linux.zip)" = 35295754
+          echo "3dc4f1244dda62e41e0c952ac00a69e60e07f3b0d5a211164806bf9d41a54758  GDRE_tools-v2.7.4-linux.zip" | sha256sum -c -
+          unzip -tq GDRE_tools-v2.7.4-linux.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r22-public-gdre-tool
+          path: /tmp/r22-gdre/GDRE_tools-v2.7.4-linux.zip
+          retention-days: 3
+          compression-level: 0
