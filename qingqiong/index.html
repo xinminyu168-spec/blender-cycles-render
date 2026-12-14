@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1718">
+<title>青穹殿 · 焰穹纪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230e2122'/%3E%3Cpath fill='%23ebd39c' d='M16 2L23 18L18 16L24 26L16 22L8 26L14 16L9 18Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/view.css">
+</head>
+<body data-world="0">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="seal" viewBox="0 0 58 64">
+ <g stroke="currentColor" stroke-width="1.45" fill="none" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M21 9a24 24 0 1 0 16 0M14 18a19.6 19.6 0 0 0 5 30m25-30a19.6 19.6 0 0 1-5 30M29 6v43m-6-29 6-9 6 9M18 43q11-2 11-13 0 11 11 13M23 53l6-5 6 5M8 13l3 6 8 3 6 8M50 13l-3 6-8 3-6 8M13 25q1 8 16 10 15-2 16-10M16 33l-1 4-5 2m32-6 1 4 5 2M24 35l-3 6m13-6 3 6"/>
+ <path fill="currentColor" d="m29 2 2 4-2 3-2-3zM29 16c2 10 8 13 12 14-7 0-10-1-12-6-2 5-5 6-12 6 4-1 10-4 12-14Zm0 19 2 9 5 4-7-2-7 2 5-4zM29 55l2 3-2 4-2-4z"/>
+ </g>
+</symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2m0-15.6-2.2 2.2M6.4 17.6l-2.2 2.2"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 10.5 11ZM18 4v5m-2.5-2.5h5"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5"/></symbol>
+<symbol id="wide" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 1 1 5 2.1c-1.3 1-2.1 1.2-2.1 3m0 2.5v.1"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol><symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zm6-2v15m8-12v15"/></symbol>
+<symbol id="focus" viewBox="0 0 24 24"><path d="M2 5h20v14H2ZM2 16l6-6 5 5 3-3 6 6"/><circle cx="15.5" cy="9" r="1.4"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M4 20 15 9M6 18C1 9 13 5 21 3c-2 9-4 19-15 15zM10 14V9m1 4h5"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M1 12q11-15 22 0Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="m2 11 10-8 10 8M5 10v11h14V10m-9 11v-7h4v7"/></symbol>
+<symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 7-2 7-6 3 2-7z"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
+</defs></svg>
+<canvas id="view" aria-label="青穹殿 三维场景"></canvas>
+<div id="veil"></div>
+<div id="ui">
+<header>
+ <button id="reset" title="返回初始机位" aria-label="返回初始机位">
+ <svg class="seal"><use href="#seal"/></svg><span>焰穹纪<small>苍 穹 林 海</small></span>
+ </button>
+ <nav>
+ <button id="light" title="切换月夜" data-icon="sun"></button>
+ <button id="audio" title="开启林间声音" data-icon="mute"></button>
+ <button id="snap" title="保存无界面截图" data-icon="camera"></button>
+ <button id="clean" title="隐藏界面 (H)" data-icon="eye"></button>
+ <button id="full" title="全屏 (F)" data-icon="wide"></button>
+ <button id="info" title="操作与场景说明" data-icon="help"></button>
+ </nav>
+</header>
+<div id="indicator"></div>
+<div id="stick"><i></i></div>
+<div id="climb"><button data-key="KeyE" aria-label="上升">＋</button><button data-key="KeyQ" aria-label="下降">−</button></div>
+<footer>
+ <section class="location"><div class="eyebrow"><span id="area"></span><i></i><span id="number"></span></div>
+ <h1 id="name">青穹殿</h1></section>
+ <div class="bar">
+ <button id="back" title="上一处" data-icon="prev"></button>
+ <button id="places" title="选择观景点"><svg><use href="#compass"/></svg>观景点</button>
+ <button id="forward" title="下一处" data-icon="next"></button><i></i>
+ <button id="tour"><svg><use href="#play"/></svg>巡游</button>
+ <i></i><button id="art"><svg><use href="#focus"/></svg>原画投影</button>
+ </div>
+ <a id="switch" hidden><svg><use href="#map"/></svg><span></span><svg><use href="#arrow"/></svg></a>
+</footer>
+<div id="hint">拖动环顾　·　滚轮推近　·　W A S D 飞行</div>
+</div>
+<div id="notice" role="status"></div>
+<dialog id="drawer"><div class="frame">
+ <div class="head"><small>焰穹纪　 /　 苍穹林海</small><button id="dismiss" title="关闭" data-icon="close"></button></div>
+ <h2></h2><div id="panel"></div>
+</div></dialog>
+<div id="loader"><svg class="seal"><use href="#seal"/></svg><h2>青穹殿</h2><div class="line"></div><p id="progress">正在唤醒林海</p></div>
+<script>window.addEventListener('error',function(e){if(e.target.tagName==='SCRIPT')document.getElementById('progress').textContent='场景文件载入失败，请刷新或解压完整目录后打开。'},true)</script>
+<script src="pack.js"></script><script src="play.js"></script></body></html>
