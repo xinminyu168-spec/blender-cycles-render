@@ -5,6 +5,7 @@ import {waterRange,inner,tide,ox,oz,isSubmerged} from './basin.js'
 import {floorY,ground,explorer} from './valley.js'
 import {limb,vine} from './tree.js'
 import {lamp,bridge} from './city.js'
+import {creeper,garden} from './dwell.js'
 import {plume,sapling,fern,flowers,broad,fungus} from './leaf.js'
 const lr=[-1,1]
 const off=(p,x,y,z)=>V(p.x+x,p.y+y,p.z+z)
@@ -195,6 +196,96 @@ function islet(b){
  sapling(b,ground(px,pz),h,pick(leafs),1)
  }
 }
+function cutwater(b){
+ // Cords of the living buttress wrap the old boles at the waterline. Its
+ // heels carry the stone beach. Each reed starts on the gravel, below water.
+ srand(717817)
+ for(let [x,z,r] of [[-81.4,36.37,8.37],[-87.25,12.1,7.67]]){
+ let arc=x< -38?-.22:2.74
+ for(let j=0;j<11;j++){
+ let s=arc+(j-5)*.237,angle=s+.12*cos(j)
+ let f=j%3===0?.514:.327,k=r*f
+ let A=(h,w,da=0)=>V(x+r*w*cos(s+da),h,z+r*w*sin(s+da))
+ let toe=A(tide-rnd(2.46,5.64),rnd(1.94,2.67),.176)
+ let knee=A(tide+rnd(1.37,3.91),1.257,.09)
+ let path=limb(b,[[...A(r*2.64,.626),k*.361],[...A(r+1,.89,-.061),k*.59],[...knee,k*.533],[...A(tide-.34,1.66,.096),k*.423],[...toe,k*.13]],11,21,.177)
+ for(let i=0;i<3;i++){
+ let v=path[7+i*3],q=off(v.p,.67*v.r,.516*v.r,.41*v.r)
+ plume(b,q,rnd(.47,1.06)*k,.817*k,pick(leafs),1)
+ if(i===0)creeper(b,q,rnd(2.4,5.9),1.22)
+ else fern(b,q,rnd(.65,1.9),6)
+ }
+ if(j%2===0){
+ let p=A(tide-.261,1.598,.12)
+ for(let i=0;i<12;i++){
+ let q=p.clone().add(circle(rnd(.75,2.63),i*2.397,rnd(-.671,.19)))
+ let size=rnd(.36,1.68)
+ shoreRock(b,q,size*1.36,size,0xa19b78,j+i)
+ if(i%4===0)foliage(b,off(q,0,size*.61,0),size*1.03)
+ if(i%5===0)reed(b,q,rnd(.37,.97))
+ }
+ }
+ }
+ }
+}
+function reed(b,p,s){
+ const hue=pick([0x989833,0x6f8837,0x609541,0x61873b])
+ for(let i=0;i<7;i++){
+ let x=p.x+s*rnd(-.34,.34),z=p.z+s*rnd(-.31,.31)
+ let root=V(x,min(p.y-.18,tide-.68),z),top=V(x+s*rnd(-.33,.33),tide+s*rnd(.76,1.89),z+s*rnd(-.37,.37))
+ b.bar(root,top,.013*s,hue,'solid','thread')
+ let q=root.clone().lerp(top,.76)
+ b.put('leaflet','grass',q,[s*.39,s*.84,s*.51],hue,rot(.69,i*2.4))
+ if(i%3===0)b.bar(top,top.clone().addScaledVector(up,.247*s),.039*s,0x9a5d33,'solid','pole')
+ }
+}
+function wildGarden(b){
+ srand(78541)
+ // Broken shoreline, old flagstones, small stands of iris and azalea.
+ for(let [x,z,r] of [[-54.49,34.29,1.2],[-53.29,34.81,.97],[-45.41,33.98,1.24],[-44.21,34.28,1.21],[-43.12,30.99,1.08],[-55.79,30.82,.874],[-51.73,36.43,.664]]){
+ let p=V(x,tide-.31,z),v=off(p,0,1.33*r,0)
+ shoreRock(b,p,1.91*r,1.639*r,0xafaf80,2)
+ shoreRock(b,off(p,.669,-.041,.37),1.18*r,.81*r,0x868b68,1)
+ for(let i=0;i<6;i++){
+ let a=i*2.399,q=off(v,cos(a)*.67*r,-.31*r,sin(a)*.77*r)
+ plume(b,q,rnd(.573,1.04)*r,rnd(.514,1.31)*r,pick(leafs),1)
+ if(i%2===1)fern(b,q,.74*r)
+ else creeper(b,q,.93*r,1.32)
+ }
+ let lower=off(p,x<-49?-1.48:1.48,0,.3)
+ reed(b,lower,rnd(.54,1.04))
+ let hue=pick([0xfac4cd,0xf6e490,0xe37e91,0xf69b88,0xd6b4eb])
+ for(let i=0;i<19;i++){
+ let q=v.clone().add(circle(rnd(.25,.961)*r,2.394*i,rnd(-.238,.149)*r))
+ flowers(b,q,rnd(.49,.79)*r,hue)
+ }
+ }
+ // A branch with its own forked twigs, catkins and individually opening flowers.
+ for(let [x,y,z,angle,r] of [[-52.43,1.4,30.59,-2.8,4.43],[-52.2,1.1,31.36,2.47,3.8],[-44.8,-3.67,33.34,.26,2.8],[-54.3,-3.71,34.1,2.11,2.2]]){
+ let p=V(x,y,z)
+ let high=p.clone().add(circle(r*.44,angle,.67*r))
+ for(let j=0;j<6;j++){
+ let a=angle+rnd(-.94,.94)
+ let end=high.clone().add(circle(r*rnd(.31,.89),a,r*rnd(-.082,.624)))
+ let q=high.clone().lerp(end,.44);q.y-=.499
+ limb(b,[[...p,.184],[...high,.125],[...q,.079],[...end,.021]],8,13,.13)
+ for(let i=0;i<7;i++){
+ let leaf=end.clone().add(circle(rnd(.31,.934),2.41*i,rnd(-.26,.67)))
+ b.bar(q,leaf,.026,0x8c633e,'bark','cone')
+ if(i<3)plume(b,leaf,rnd(.67,1.49),rnd(.58,.92),pick([0x789737,0x82ac3f,0x8daf41]),1)
+ for(let k=0;k<8;k++){
+ let u=leaf.clone().add(circle(rnd(.043,.333),k*2.41,rnd(-.19,.27)))
+ let size=rnd(.076,.146)
+ b.put('pebble','blossom',u,[size,size*.77,size],pick([0xffc591,0xffcbde,0xff88a6,0xffeff0]),rot(i*2.93,k*.98))
+ }
+ }
+ }
+ }
+ for(let [x,z] of [[-49.9,35.42],[-46.04,36.23],[-52.25,34.73],[-50.64,33.89]]){
+ let p=ground(x,z,.01)
+ garden(b,p,rnd(.79,1.29))
+ }
+}
 function rainchute(b,x,z,width,y){
  // Acceleration from a sloping lip into the pool. The feed runs along the branch.
  let h=y-tide,curtain=b.surf('cascade')
@@ -337,6 +428,8 @@ export function fen(app){
  lotusShapes();islet(b);bank(b)
  rainchute(b,-57,0,2.64,26.4)
  rainchute(b,-62,-1,1.36,23.13)
+ cutwater(b)
+ wildGarden(b)
  const pond=b.finish(),tick=fauna(app)
  return (time,pos)=>{
  pond.visible=hypot(pos.x-ox,pos.z-oz)<342&&pos.y<325

@@ -81,10 +81,10 @@ export function birds(app){
  gl_Position=projectionMatrix*viewMatrix*w;
  }
  `,fragmentShader:`
- uniform float moon,cloudCover,slice;uniform bool reflecting;
+ uniform float moon,cloudCover,slice,clipSide,datum;uniform bool reflecting;
  varying vec3 C;varying vec3 worldPos;
  void main(){
- if(worldPos.y>slice||reflecting&&worldPos.y< -4.63)discard;
+ if(worldPos.y>slice||reflecting&&(worldPos.y-datum)*clipSide<.004)discard;
  vec3 tint=C*mix(vec3(1.07,1.04,1.),vec3(.36,.52,.79),moon)* (1.-cloudCover*.22);
  gl_FragColor=vec4(tint,1.);
  }`})

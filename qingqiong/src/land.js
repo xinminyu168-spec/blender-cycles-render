@@ -21,7 +21,7 @@ export function height(x,z){
  h=mix(h,-29+.074*d+4*a,ss(215,121,d))
  h+=ss(-702,-783,z+17*a)*ss(443,196,d)*128
  let ditch=abs(x-stream(z))
- h=mix(h,-18+ditch*.37+.93*a,ss(114,18,ditch)*ss(748,340,z)*ss(-742,-614,z))
+ h=mix(h,min(h,-18+ditch*.37+.93*a),ss(114,18,ditch)*ss(748,340,z)*ss(-742,-614,z))
  let rd=abs(z-river(x))
  h=mix(h,-23+rd*.32+1.86*a,ss(143,36,rd))
  let p=dist(x,z,'moon')
@@ -35,6 +35,14 @@ export function height(x,z){
  let g=dist(x,z,'gorge')
  h=mix(h,2.4+a+ss(27,106,abs(x+195-27*sin((z-890)*.015))+9*q)*(98+a*14),ss(347,110,g))
  return mix(floorY(x,z)-.38,h,ss(1,2.22,r))
+}
+// The rendered grid is triangulated along its lower-left / upper-right
+// diagonal. Keep the eye clear of that exact surface on steep riverbanks.
+export function meshHeight(x,z,n=108){
+ const step=L/n,ix=floor(x/step),iz=floor(z/step)
+ let u=x/step-ix,v=z/step-iz,a=ix*step,b=iz*step
+ let d=height(a+step,b),e=height(a,b+step)
+ return u+v<=1?(1-u-v)*height(a,b)+d*u+e*v:(u+v-1)*height(a+step,b+step)+d*(1-v)+e*(1-u)
 }
 export const onLand=(x,z,dy=0)=>V(x,height(x,z)+dy,z)
 export function lush(x,z,h){
@@ -85,15 +93,7 @@ export function groundTile(b,ix,iz,N){
  s.add(p,0x51512f,u*32,t,up)
  })
  }
- let flooded=grid.some(a=>a.y<water+.8)
- if(flooded){
- const q=b.surf('water')
- q.grid(20,20,(u,v)=>{
- let x=x0+L*u,z=z0+L*v
- let h=height(x,z),c=blend(0x103944,0x358983,ss(-22,-6,h))
- q.add(V(x,water,z),c,u,v)
- },true)
- }
+ // Water is intersected analytically in the final pass, keeping a continuous bed at LOD seams.
 }
 export function cliffRing(b){
  // Exterior watershed beyond the traversable rectangle. The surveyed surface stays 10 km².

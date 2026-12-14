@@ -1,16 +1,19 @@
+import plan from '../art/chambers.json'
 import {V,T,rnd,srand,tau,PI,sin,cos,mix,clamp,ss} from './mesh.js'
 import {hearths} from './dwell.js'
 const $=id=>document.getElementById(id)
 const presets=[
- ['林间晴光','#86984a97', 0,0,0,0,1,0],
- ['晨雾','#5e98a499', 0,0,0,.971,.71,.84],
- ['雷季骤雨','#53649ab8', 1,0,0,.63,2.52,.89],
- ['晚秋','#c16a2db5', 0,1,0,.11,1.73,.17],
- ['落雪','#8eabcebc', 0,.05,1,.47,.83,.62],
- ['雨后','#438673b8', 0,0,0,.25,.87,.12]
+ ['林间晴光','#86984a97', 0,0,0,0,1,0,0,0],
+ ['晨雾','#5e98a499', 0,0,0,.971,.71,.84,0,0],
+ ['雷季骤雨','#53649ab8', 1,0,0,.63,2.52,.89,0,0],
+ ['晚秋','#c16a2db5', 0,1,0,.11,1.73,.17,0,.314],
+ ['落雪','#8eabcebc', 0,.05,1,.47,.83,.62,0,0],
+ ['雨后','#438673b8', 0,0,0,.25,.87,.12,0,0],
+ ['春日花信','#bb819497',0,0,0,.126,1.09,.061,1,0],
+ ['暮霞','#cc7136ab',0,.106,0,.139,.89,.146,0,1]
 ]
-const attributes=['rain','autumn','frost','veil','wind','cloudCover']
-const stages=[1,0,2,5,3,4]
+const attributes=['rain','autumn','frost','veil','wind','cloudCover','spring','dusk']
+const stages=[6,0,2,5,3,7,4,1]
 function particles(app){
  srand(7204)
  let cnt=app.mobile?3700:7900
@@ -24,7 +27,7 @@ function particles(app){
  mesh.instanceCount=cnt
  let mat=new T.ShaderMaterial({
  vertexShader:`attribute vec4 seed;
- uniform float clockT,moon,rain,frost,autumn,wind,height;
+ uniform float clockT,moon,rain,frost,autumn,wind,height,spring;
  varying vec3 colorP;varying vec2 v;varying float opacity,kind;
  void main(){
  float t=clockT,s=seed.w;
@@ -49,6 +52,7 @@ function particles(app){
  p.z+=.81*sin(t*2.14+seed.z)+.44*t;
  angle=t*(1.73+1.1*s)+seed.x;
  size=vec2(.067+.043*sin(2.21*t+seed.z),.131+.061*s);
+ if(spring>.086){opacity=spring*.89;size*=.574;colorP=mix(vec3(1.,.629,.681),vec3(1.,.925,.837),s);}
  }
  p=cameraPosition+mod(p-cameraPosition+vec3(27.,16.,27.),vec3(54.,32.,54.))-vec3(27.,16.,27.);
  vec4 mv=viewMatrix*vec4(p,1.);
@@ -117,7 +121,7 @@ export function seasons(app,openPanel,note,reduced){
  if($('cycle'))$('cycle').setAttribute('aria-pressed',String(cycle))
  }
  function open(){
- openPanel('四季与天气','<div id="weatherPanel">'+presets.map(([name,c],i)=>'<button data-weather="'+i+'" style="--tint:'+c+'">'+name+'</button>').join('')+'</div><div class="seasonRow"><strong>随时间更替</strong><button id="cycle">四季轮转</button></div><p>晴雨、晨雾、秋叶与落雪会渐变。选择轮转可在一分钟内走过四季。按 N 单独切换昼夜。</p><button id="resume">返回林间</button>')
+ openPanel('四季与天气','<div id="weatherPanel">'+presets.map(([name,c],i)=>'<button data-weather="'+i+'" style="--tint:'+c+'">'+name+'</button>').join('')+'</div><div class="seasonRow"><strong>随时间更替</strong><button id="cycle">四季轮转</button></div><p>花开、晴雨、晚霞与落雪会渐变。选择轮转可在一分钟内走过四季。按 N 单独切换昼夜。</p><button id="resume">返回林间</button>')
  update()
  for(let q of document.querySelectorAll('[data-weather]'))q.onclick=()=>{choose(+q.dataset.weather);$('drawer').close()}
  $('resume').onclick=()=>$('drawer').close()
@@ -125,7 +129,7 @@ export function seasons(app,openPanel,note,reduced){
  }
  function tick(dt,time){
  elapsed+=dt;seed-=dt
- if(cycle&&elapsed>10){slot=(slot+1)%stages.length;choose(stages[slot],false)}
+ if(cycle&&elapsed>=60/stages.length){slot=(slot+1)%stages.length;choose(stages[slot],false)}
  let m=presets[target]
  for(let [k,a] of attributes.entries())u[a].value=mix(u[a].value,m[2+k],1-Math.exp(-dt*(a==='frost'?1.09:1.73)))
  const wetness=target===2?1:target===5?.96:0
@@ -137,9 +141,11 @@ export function seasons(app,openPanel,note,reduced){
  rumble=1.78
  }
  rumble-=dt
- let active=app.camera.position.y> -4.63&&app.camera.position.y<8650
- let under=hearths.some(p=>Math.abs(p.x-app.camera.position.x)<3&&Math.abs(p.z-app.camera.position.z)<2.64&&p.y>app.camera.position.y&&p.y-7.56<app.camera.position.y)
- rain.visible=active&&!under&&Math.max(u.rain.value,u.frost.value,u.autumn.value)>.016
+ let active=app.camera.position.y>app.u.datum.value&&app.camera.position.y<8650
+ let cam=app.camera.position
+ let inHall=plan.levels.some(l=>cam.z<l.z+.8&&cam.z>l.back-.03&&Math.abs(cam.x)<l.w+.57&&cam.y>l.y&&cam.y<l.y+3.74)||plan.stairs.some((q,i)=>Math.abs(cam.x-q.x)<q.w*.5+.32&&cam.z>q.to&&cam.z<q.from&&cam.y>plan.levels[i].y&&cam.y<plan.levels[i+1].y+3.13)
+ let under=inHall||hearths.some(p=>Math.abs(p.x-app.camera.position.x)<3&&Math.abs(p.z-app.camera.position.z)<2.64&&p.y>app.camera.position.y&&p.y-7.56<app.camera.position.y)
+ rain.visible=active&&!under&&Math.max(u.rain.value,u.frost.value,u.autumn.value,u.spring.value)>.016
  rain.geometry.instanceCount=Math.floor((app.mobile?3700:7900)*(u.rain.value>.014?1:u.frost.value>.01?.64:.084))
  vapor.visible=active&&Math.hypot(app.camera.position.x,app.camera.position.z)<216
  return rumble<=0&&rumble+dt>0

@@ -7,8 +7,10 @@ import {life,understory} from './life.js'
 import {ambience} from './sound.js'
 import {buildWorld} from './world.js'
 import {residents} from './inhabitants.js'
+import {walkways,homes} from './dwell.js'
 import {birds} from './wings.js'
 import {fen} from './pond.js'
+import {watershed} from './watershed.js'
 import {waterRange,tide} from './basin.js'
 import {seasons} from './weather.js'
 import {panorama} from './orbit.js'
@@ -26,15 +28,18 @@ function note(text,dt=2300){
 const mainSpots=[
  ['青穹殿','幽谷层','母树全景',[0,1.82,132],[0,34.028,0],lens,[1.4,3.23,110],[0,29.6,2]],
  ['鹿鸣坡','幽谷层','青鬃鹿与云纹豹',[3.45,2.72,119.2],[7.55,2.49,114],34,[4.28,3.12,119.87],[7.5,2.66,114]],
- ['万兽盟约','藤城层','青穹殿近景',[-8,13,85],[0,17,34],39,[8,19,77],[0,17.5,32]],
- ['西枝悬居','藤城层','屋底与承重索',[-42,16,39],[-50,19.1,13],43,[-43,19.98,28.7],[-51,19,13]],
- ['东枝藤桥','藤城层','萤火灯与栈道',[48,19.6,33],[45,17,10],45,[42,17,28],[46,17,10]],
- ['听雨潭','幽谷层','石亭与锦鲤',[-39,14,56],[-49,.14,32],44,[-53.4,9.96,56.8],[-49.2,.51,32.6]],
- ['潭底','幽谷层','水草鱼群',[-56,-6.71,40.1],[-41,-4.66,42.1],60,[-49,-6.49,43.7],[-40,-5.13,41.2]],
+ ['万兽盟约','藤城层','青穹殿近景',[-4,14.12,91.85],[0,17,34],35,[6.53,17.96,86.23],[0,17.5,32]],
+ ['西枝悬居','藤城层','屋底与承重索',[-41,21.2,46.17],[-49,30.18,12],40,[-51,26.79,35.7],[-50,30.1,12]],
+ ['东枝藤桥','藤城层','萤火灯与栈道',[43.1,19.89,55.61],[44.47,29.23,10.6],43,[49.55,24.69,38.82],[51.51,29.326,13.1]],
+ ['听雨潭','幽谷层','石亭与锦鲤',[-46.51,6.87,60.47],[-49,.14,31.3],39,[-55.4,8.84,60.4],[-49.2,.21,31.9]],
+ ['潭底','幽谷层','水草鱼群',[-54.6,-7.19,41.63],[-42.21,-3.11,43.13],69,[-49.6,-6.72,43.7],[-40.04,-4.13,41.2]],
  ['万藤之上','冠下枝层','下层枝冠',[0,44,93],[0,46,0],46,[-17,51,78],[0,40,0]],
- ['灯下人家','藤城层','林灵的家与商路',[-44.21,16.01,21.35],[-39.31,15.837,13.4],50,[-40.14,15.8,20.2],[-38.9,15.8,13.1]],
- ['青穹正殿','藤城层','沿着台阶进殿',[.15,9.99,64.1],[0,10.29,47.81],51,[.011,9.6,50.79],[0,9.87,46.9]],
- ['潭上飞瀑','幽谷层','树根与落水',[-66.9,-1.29,46],[-48,1.41,21],57,[-62.99,-1.17,44.6],[-48.99,1.48,21]]
+ ['灯下人家','藤城层','林灵的家与商路',[-52.13,28.49,24.77],[-47.4,28.17,12.9],53,[-48.61,28.53,19.79],[-47.39,28.4,13.1]],
+ ['盟约门厅','藤城层','穿过拱门进入树腹',[.12,8.63,62.51],[0,8.53,48.11],51,[.011,8.44,45.79],[0,8.47,39.1]],
+ ['潭上飞瀑','幽谷层','树根与落水',[-66.9,-1.29,46],[-48,1.41,21],57,[-62.99,-1.17,44.6],[-48.99,1.48,21]],
+ ['树腹阶廊','藤城层','沿内梯前往草木房',[3.01,8.45,45.4],[3.01,12.5,36.3],68,[3.01,13.81,33.74],[0,13.76,32.53]],
+ ['青穹正殿','藤城层','藏在树心的盟约书库',[-.74,25.41,23.33],[0,25.31,13.87],63,[.96,25.4,17.21],[0,25.45,13.61]],
+ ['东根小筑','藤城层','树根间的小屋',[12.46,11.964,53.91],[10.94,12.26,43.68],43,[12.32,12.24,48.21],[10.96,12.12,43.37]]
 ]
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
 async function run(){
@@ -45,9 +50,10 @@ async function run(){
  natureShapes()
  let groups=[]
  for(let build of [hero,valley,understory]){
- let b=new Batch(scene,material,build.name);build(b);groups.push(b.finish());await nextFrame()
+ let b=new Batch(scene,material,build.name);build(b,world);groups.push(b.finish());await nextFrame()
  }
- const pond=fen(app),wingbeat=birds(app),townfolk=residents(app)
+ homes.slice(0,11).forEach(({p,d},i)=>app.u.porches.value[i].copy(p).add(V(0,1.586,d*.219)))
+ const pond=fen(app),currents=watershed(app),wingbeat=birds(app),townfolk=residents(app)
  app.resize();app.bake();life(app)
  let region=null
  if(world)region=await buildWorld(app,groups)
@@ -142,7 +148,7 @@ async function run(){
  if(region)region.bindMap(p=>{pending=()=>{place(0);region.moveTo(p,camera);look(camera.position.clone(),p);$('name').textContent='林海漫游';$('number').textContent='10 km²'};transition=1;$('drawer').close()})
  }
  function help(){
- openPanel('林间行记','<strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠，查看下方房屋。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'每层楼高 3 米。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
+ openPanel('林间行记','<strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠。按 X 剖开母树，点选楼层或拖动高度，查看四间殿室、东侧小屋和树腹内梯。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'殿室按 3 米一层设计，层间保留树体和承重空间。内部格局与背面按画面推定。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
  for(let b of document.querySelectorAll('.options button'))b.onclick=()=>{
  quality=b.textContent;scale=quality==='流畅'?.65:quality==='精细'?1.32:autoScale
  resize()
@@ -175,12 +181,14 @@ async function run(){
  document.addEventListener('keydown',e=>{
  if($('drawer').open||document.getElementById('reference').open||e.ctrlKey||e.altKey||e.metaKey)return
  let k=e.code
+ if(e.target.id==='sectionY'&&k.startsWith('Arrow'))return
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault()
  if(e.repeat)return
  if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ'].includes(k)){stop();hideHint()}
  activeKeys.add(k)
  if(k==='Space')patrol()
  if(k==='KeyG')god()
+ if(k==='KeyX'){if(!orbit.active)god();orbit.inspect(!orbit.section)}
  if(k==='KeyT')climate.open()
  if(k==='KeyH')hideUI()
  if(k==='KeyF')full()
@@ -223,7 +231,11 @@ async function run(){
  let rect=canvas.getBoundingClientRect(),p=camera.position
  let d=V((e.clientX-rect.x)/rect.width*2-1,1-(e.clientY-rect.y)/rect.height*2,.51).unproject(camera).sub(p)
  let t=(tide-p.y)/d.y,pt=p.clone().addScaledVector(d,t)
- if(t>0&&waterRange(pt.x,pt.z)<1.02)app.u.impulse.value.set(pt.x,pt.z,clock,1.31)
+ if(t>0&&waterRange(pt.x,pt.z)<1.09)app.u.impulse.value.set(pt.x,pt.z,clock,1.31)
+ else if(world&&d.y<-.0001){
+ let hit=p.clone().addScaledVector(d,(-9-p.y)/d.y)
+ if(hit.distanceTo(p)<392&&region.ground(hit)<-8.97)app.u.impulse.value.set(hit.x,hit.z,clock,1.66)
+ }
  }
  if(orbit.active&&e.pointerType==='touch'&&pointers.get(e.pointerId)?.moved<4&&pointers.size===1){
  let t=performance.now();if(t-lastTap<322)orbit.focus(e.clientX,e.clientY);lastTap=t
@@ -288,7 +300,7 @@ async function run(){
  if(tour)show(dt);else fly(dt)
  night=mix(night,targetNight,1-Math.exp(-dt*2.5))
  if(region)region.update(camera.position,dt,night)
- pond(clock,camera.position)
+ pond(clock,camera.position);currents(clock,camera.position)
  wingbeat(clock,camera.position)
  townfolk(clock,camera.position)
  let thunder=climate.tick(dt,clock)
@@ -321,10 +333,10 @@ async function run(){
  look(V(...p),V(...q));camera.fov=f;camera.updateProjectionMatrix()
  tick(last+dt*1000)
  }
- window.qa={climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
+ window.qa={walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
  $('loader').style.opacity=0
- setTimeout(()=>{$('loader').hidden=true;if(!tour)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
+ setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
 }
 run().catch(e=>{console.error(e.stack);$('progress').textContent='无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。'})

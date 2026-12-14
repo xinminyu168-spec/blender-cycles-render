@@ -39,8 +39,13 @@ export function curtain(b,x,z,y,base,w){
 export function bigtree(b,x,z,h,r,base=-7,quality=1){
  b=b.surround(x,z)
  let a=rnd(-.12,.12)*h,k=rnd(-.13,.13)*h
+ // Preserve a clear corridor around the two residential branches.
+ if(abs(x)>48&&abs(x)<92&&z>-18&&z<49){x=Math.sign(x)*(104+.33*(abs(x)-54));z-=18.61}
+
  let path=[[x,base-3,z,r*1.6],[x,base+h*.16,z,r],[x+a*.51,base+h*.41,z+k*.43,r*.73],[x+a,base+h*.72,z+k,r*.62],[x+a*.7,base+h,z+k*.58,r*.23]]
- limb(b,path,quality?14:8,quality?19:7,.2)
+ const nearPond=hypot(x+51,z-26)<44
+
+ limb(b,path,nearPond?27:quality?14:8,nearPond?36:quality?19:7,.2)
  for(let j=0;j<(quality?10:5);j++){
  let ang=j*2.4
  if(quality){
@@ -145,8 +150,8 @@ function alocasia(b,p,size){
 const lrX=[-1,1]
 function frameGarden(b){
  srand(33034)
- alocasia(b,ground(-6.92,119.8),1.81)
- alocasia(b,ground(-8.37,117.56),2.191)
+ alocasia(b,ground(-6.92,119.8),1.79)
+ alocasia(b,ground(-8.37,117.56),1.94)
  alocasia(b,ground(-4.438,123.15),.987)
  for(let s of [-1,1]){
  for(let j=0;j<19;j++){
@@ -162,28 +167,30 @@ function frameGarden(b){
  fungus(b,v,rnd(.091,.37),true)
  }
  for(let j=0;j<13;j++){
- let p=V(s*11.84,rnd(3.64,6.63),118.59),v=V(s*rnd(8.2,10.99),rnd(5.61,9.61),rnd(114.41,117.94))
+ let p=V(s*11.84,rnd(3.64,6.63),118.59),v=V(s*rnd(9.43,11.67),rnd(6.94,10.41),rnd(115.69,118.21))
  let q=p.clone().lerp(v,.618).add(V(rnd(-.57,.57),-.64,.17))
  limb(b,[[...p,.093],[...q,.061],[...v,.016]],6,7)
- for(let k=0;k<6;k++)plume(b,v.clone().add(circle(rnd(.17,1.28),k*2.4,rnd(-.47,.28))),rnd(.56,1.11),rnd(.51,.97),pick([0x72a546,0x6f9839,0x8c963b]),0)
+ for(let k=0;k<6;k++)plume(b,v.clone().add(circle(rnd(.17,1.28),k*2.4,rnd(-.47,.28))),rnd(.47,.86),rnd(.45,.803),pick([0x72a546,0x6f9839,0x8c963b]),0)
  }
  }
  for(let i=0;i<42;i++){
- let p=V(-20.37+rnd(-3.16,3.16),rnd(8,13.31),rnd(60,64))
+ let p=V(-20.37+rnd(-3.16,3.16),rnd(6.03,10.74),rnd(60,64))
  let v=V(-20.7,2.91,61)
  let j=v.clone().lerp(p,.67).add(V(-.42,-.28,0))
  limb(b,[[...v,.139],[...j,.069],[...p,.02]],5,5)
  plume(b,p,rnd(1.27,2.688),rnd(1,2.36),pick([0xf5ab26,0xf99a24,0xd4791e]),0)
  }
  let top=V(-20.7,2.91,61),base=ground(-22,59,-.46)
- limb(b,[[...base,.73],[-21.67,.21,60,.48],[...top,.337],[-20.5,11,62,.19]],9,11)
+ limb(b,[[...base,.73],[-21.67,.21,60,.48],[...top,.337],[-20.5,9,62,.19]],9,11)
 }
-export function valley(b){
+export function valley(b,regional=false){
  srand(173)
  terrain(b,floorY,-92,-60,92,164,339,398)
+ if(!regional){
  terrain(b,floorY,-330,-310,330,-60,84,38)
  terrain(b,floorY,-330,164,330,300,84,24)
  for(let s of [-1,1])terrain(b,floorY,s<0?-330:92,-60,s<0?-92:330,164,34,42)
+ }
  // The flagstones follow the long slope. Keep the processional axis open.
  for(let i=0;i<131;i++){
  let z=56.4+i*.643,x=sin(z*.32)*.119
@@ -224,10 +231,10 @@ export function valley(b){
  // Framing trunks close to the viewer, with transparent gaps for the balconies.
  limb(b,[[s*12.51,-3,119,2.18],[s*12.9,3,119,1.58],[s*11.46,7,119,1.112],[s*10.08,11,117,.69],[s*9.66,18,114,.46]],21,25)
  for(let j=0;j<6;j++){
- let a=V(s*12.59,2+rnd(-1,5),119),p=V(s*rnd(7.8,10.86),rnd(4.74,11.8),rnd(116.1,119.86))
+ let a=V(s*12.59,2+rnd(-1,5),119),p=V(s*rnd(9.46,11.44),rnd(5.74,11.71),rnd(117.1,119.86))
  let m=a.clone().lerp(p,.54);m.y+=rnd(-1.2,.84)
  limb(b,[[...a,.36],[...m,.21],[...p,.064]],8,11)
- for(let i=0;i<6;i++)plume(b,p.clone().add(circle(rnd(.2,1.86),rnd(0,tau),rnd(-.42,1))),rnd(.73,1.61),rnd(.75,1.56),pick([0x628b37,0x537238,0x415f2b]),1)
+ for(let i=0;i<6;i++)plume(b,p.clone().add(circle(rnd(.2,1.86),rnd(0,tau),rnd(-.42,1))),rnd(.57,1.43),rnd(.59,1.28),pick([0x628b37,0x537238,0x415f2b]),1)
  vine(b,m,rnd(.8,3.33),.021,1)
  }
  limb(b,[[s*11,-.1,119,2],[s*8,1.3,117,1.04],[s*5.3,.53,114,.57],[s*4,-.5,112,.19]],10,13)
@@ -238,6 +245,7 @@ export function valley(b){
  let x=rnd(-62,62),z=rnd(-11,138)
  if(waterRange(x,z)<1.09||abs(x)<max(6,(z-44)*.12)||z>95&&abs(x)<15||abs(x)<(132-z)*.73&&z<44)continue
  let p=ground(x,z),r=rnd(.57,4.71)
+ if(abs(x)<19&&z>69)r*=.216
  rock(b,p,r)
  plume(b,p.add(V(0,r*.7,0)),r*1.38,r*.86,pick([0x79913b,0x678c33,0x7b9d41]),0)
  }
@@ -255,7 +263,7 @@ export function valley(b){
  else if(j%3===0)fungus(b,p,r*.55,j%4===0)
  else for(let k=0;k<7;k++)flowers(b,ground(x+rnd(-.59,.59),z+rnd(-.41,.41)),rnd(.21,.54),pick([0x9960dc,0x9276e5,0xe8d6ff,0x6942af,0xb363de]))
  }
- for(let [x,z,h] of [[-5.28,123.7,1.44],[-6.43,120.4,1.33],[-8.42,118,1.83],[6.1,124.3,.95],[10.55,118.6,.79],[4.1,126.4,.7]])broad(b,ground(x,z),h,0,11)
+ for(let [x,z,h] of [[-5.28,123.7,1.02],[-6.43,120.4,.86],[-8.42,118,1.47],[6.1,124.3,.95],[10.55,118.6,.79],[4.1,126.4,.7]])broad(b,ground(x,z),h,0,11)
  for(let [x,z,h] of [[-4.32,111,1.1],[-3.76,110.3,.87],[2.34,99,.77],[-6.43,114,.69],[4.7,110,.64],[5.34,109,.87],[-7,117,.52]])fungus(b,ground(x,z),h,false)
  for(let i=0;i<28;i++){
  let x=rnd(-7.4,-5.3),z=rnd(116,119)

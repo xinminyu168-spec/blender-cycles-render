@@ -135,15 +135,15 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
 const skinFrag=`varying vec3 albedo,nrm,wp;varying float lamp;
- uniform float moon,cloudCover,slice,clockT;
+ uniform float moon,cloudCover,slice,clockT,datum,clipSide;
  uniform bool reflecting;
  uniform vec3 sun;
  uniform sampler2D detail;
  void main(){
- if(wp.y>slice||reflecting&&wp.y< -4.6)discard;
+ if(wp.y>slice||reflecting&&(wp.y-datum)*clipSide<.004)discard;
  float nd=max(.0,dot(sun,normalize(nrm)));
  vec3 sky=mix(vec3(.41,.465,.51),vec3(1.06,1.,.83),nd*(1.-cloudCover*.74));
- float light=1.-smoothstep(.0,3.1,abs(wp.y-17.));
+ float light=1.-smoothstep(.0,3.1,abs(wp.y-23.81));
  vec3 color=albedo*(sky*mix(1.,.46,moon)+vec3(.74,.35,.14)*(.256+light*.46+moon*.34));
  color*=.79+texture2D(detail,wp.xy*5.+wp.z).g*.51;
  if(lamp>.5)color=vec3(1.46,.71,.17);
@@ -163,11 +163,15 @@ export function residents(app){
  routes.push({job:(h.id+1)%4,len:0,ang:sign*.69,fn:t=>q,size:.414})
  }
  for(let i=0;i<9;i++){
- let z0=67.6+i*3.58,l=rnd(5,11),x=i%2?rnd(.66,1.22):rnd(-1.22,-.66)
+ let z0=75.4+i*3.19,l=rnd(5,11),x=i%2?rnd(.66,1.22):rnd(-1.22,-.66)
  routes.push({job:i%4,len:l,speed:rnd(.744,1.03),ang:0,fn:t=>{let z=z0+t*l;return V(x,floorY(x,z)+.136,z)},size:rnd(.361,.446)})
  }
- for(let [z,h,r] of [[53.26,8.1,6.58],[26.28,24.6,8.51],[44.11,13.2,4.31],[35.3,18.6,5.11]]){
+ for(let [z,h,r] of [[53.14,6.84,7.55],[25.37,23.76,6.42],[41.91,12.21,4.31],[37.53,15.81,4.16]]){
  for(let s of lr)routes.push({job:s>0?1:3,len:r*.78,speed:.831,ang:PI*.5*s,fn:t=>V(s*r*(.19+.77*t),h+.056,z),size:.418})
+ }
+ for(let [z,h,l,d] of [[74.47,-2.7,11.12,5.062],[61.95,2.362,7.38,4.478],[43.334,6.84,9.154,5.37],[36.92,12.21,6.74,3.6],[32.76,15.81,13.547,7.95]]){
+ let x=z>50?-.266:z>41?3.01:z>35?-2.821:2.936
+ routes.push({job:z>40?1:3,len:l,speed:.632,ang:PI,fn:t=>V(x,h+.112+t*d,z-t*l),size:.41})
  }
  routes.push({job:2,len:0,ang:.87,fn:()=>V(-48.12,-.763,32.77),size:.428})
  const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:skinVertex,fragmentShader:skinFrag,vertexColors:true,uniforms:app.u})

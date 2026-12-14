@@ -1,5 +1,5 @@
 import {T,V,Batch,up,PI,tau,rot,max,min,ss,clamp,rnd,circle,srand,hypot,mix,abs,floor,clearGroup} from './mesh.js'
-import {W,D,L,landmarks,landNames,water,dist,height,groundTile,cliffRing,reliefMap,onLand} from './land.js'
+import {W,D,L,landmarks,landNames,water,dist,height,meshHeight,groundTile,cliffRing,reliefMap,onLand} from './land.js'
 import {forestTiles,nearForest,forestFloor,titans,highWoods,leafColor} from './forest.js'
 import {towns,market} from './district.js'
 import {moonfield,echo,blight,waterfall,gorge} from './habitats.js'
@@ -19,7 +19,8 @@ const sights=[
  ['枯黄林带','幽谷层','紫色树液',[1434,27.9,547],[1427,32,516],60,[1425,24.9,536],[1429,28,517],0],
  ['忘语之根','幽谷层','青穹鹿影',[-501,10.4,-363],[-505,11.8,-381],58,[-510,9.4,-364],[-504,11,-380],1],
  ['云上青穹','冠层','三千丈之上',[601,10286,1004],[0,10017,0],54,[336,10219,928],[0,10010,0],0],
- ['林海全景','苍穹林海','俯瞰四千米林带',[-355,620,937],[115,94,-129],52,[-269,566,841],[117,109,-127],0]
+ ['林海全景','苍穹林海','俯瞰四千米林带',[-355,620,937],[115,94,-129],52,[-269,566,841],[117,109,-127],0],
+ ['万藤河床','幽谷层','潜入光鳞鱼群',[182,-19.97,416],[173,-16.75,417],69,[178,-18.15,416],[165,-14.94,420],0]
 ]
 const labels=['temple','market','moon','gorge','pool','blight','echo','port'],indices=[1,2,4,5,6,7,8,0]
 function skyGrove(b){
@@ -152,7 +153,8 @@ export async function buildWorld(app,core){
  return {spots:sights,update,fields,trees,residents,qualityGround,grass,close,
  info:'东西 4,000 米，南北 2,500 米。以青穹为原点，北为 −Z。设定集明确地貌和地点，具体位置由场景设计补全。藤城分布 '+residents.count.toLocaleString()+' 座街区树屋，夜市另建。按一丈约 3.33 米推演母树高度。按 M 查看地图，点地形可跳转。',
  speed(p,fast){let h=p.y-max(height(p.x,p.z),water);return (fast?7.5:1)*mix(9,122,ss(7,340,h))},
- bound(p){p.x=clamp(p.x,-W/2,W/2);p.z=clamp(p.z,-D/2,D/2);p.y=clamp(p.y,max(water,height(p.x,p.z))+.95,10480)},
+ ground(p){return height(p.x,p.z)},
+ bound(p){p.x=clamp(p.x,-W/2,W/2);p.z=clamp(p.z,-D/2,D/2);let h=height(p.x,p.z);if(p.y<h+11)h=max(h,meshHeight(p.x,p.z));p.y=clamp(p.y,h+.82,10480)},
  visit(){instant=true;needsShadow=true},
  map(cam){
  mapURL||=reliefMap()

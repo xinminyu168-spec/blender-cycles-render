@@ -1,5 +1,6 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align} from './mesh.js'
-import {oldRoof,garden,creeper as ivyTrail,banner} from './dwell.js'
+import {oldRoof,garden,creeper as ivyTrail,banner,vessel} from './dwell.js'
+import {flowers} from './leaf.js'
 export const storey=3
 const red=0x823621, lacquer=0x572d23,grain=0x71452a,bronze=0xb27538,gold=0xfcc46d,rope=0x645336,wood=0xde9e67
 const sides=[-1,1]
@@ -12,6 +13,7 @@ export function lamp(b,p,h=.42){
 }
 function line(b,p,q,h=.93,step=1.75,fancy=false){
  let n=Math.ceil(p.distanceTo(q)/step)
+ if(!n)return
  for(let i=0;i<=n;i++){
  let x=p.clone().lerp(q,i/n)
  b.bar(x,x.clone().addScaledVector(up,h),.066,grain,'solid','pole')
@@ -162,7 +164,7 @@ export function bridge(b,a,d,w=1.43,sag=1,detail=1){
  if(i===n-1)b.bar(at(1,s,-.22),at(1,s,1.08),.061,grain,'solid','thread')
  }
 }
-function crest(b,x,y,z,r){
+export function crest(b,x,y,z,r){
  let at=(a,h)=>V(x+a*r,y+h*r,z)
  function disc(depth,rr,c){b.put('disc','solid',[x,y,z+depth*r],[r*rr,r*.129,r*rr],c,rot(PI/2,0,0))}
  disc(0,1.17,0xb0713a);disc(.09,1.03,0x46251e);disc(.15,.845,0x7c3622);disc(.2,.724,0x2d2721)
@@ -203,6 +205,164 @@ function sanctuary(b){
 }
 // The halls of the Covenant are occupied rooms. Main doors open onto the stairs,
 // with a lit shrine at the rear and a narrow circulation aisle on either side.
+// Interior timber stays sheltered. Four halls share the same joinery,
+// with archives, herb shelves, memorial lamps and a bronze deer.
+export function furnish(b,pt,w,d,lvl,sunken=false){
+ const R=d/2,z=-R+.135
+ const panel=(p,x,h,d,c=0x925338,m='panel',a=0)=>b.box(p,[x,h,d],c,rot(0,0,a),m)
+ const post=(p,q,r=.045,c=0x80472b,m='timber')=>b.bar(p,q,r,c,m,'pole')
+ const brass=(p,q,r=.018,c=0xc89747)=>post(p,q,r,c,'bronze')
+ const timber=0x8a4e33,metal=0xba8e54
+ const ink=[0x66312c,0x2b5150,0x17424c,0x214440][lvl]
+ const ink2=[0x773429,0x5c2c1f,0x85432e,0x873822][lvl]
+ if(!sunken){
+ // Recessed ceiling, crossing rafters and bracket ends.
+ for(let i=-3;i<=3;i++){
+ const a=i*(w-.29)/6
+ panel(pt(a,2.744,0),.142,.215,d,0x733e2d,'timber')
+ for(let t of [-1,1])panel(pt(a,2.593,t*(R-.41)),.214,.135,.76,0xa94b25,'timber')
+ }
+ for(let i=-2;i<=2;i++){
+ let v=i*(R-.164)/2
+ panel(pt(0,2.808,v),w,.149,.176,0xa04024,'timber')
+ }
+ for(let i=0;i<20;i++){
+ let h=d/20
+ panel(pt(0,.056,i*h-R+.5*h),w-.22,.058,h-.009,tone(0xcd9964,.931+.157*sin(2.56*i)),'panel')
+ }
+ }
+ // Woven runner, double selvedge, raised diamond chains and short fringes.
+ panel(pt(0,.102,.23),2.28,.022,d-.78,ink2,'weft')
+ for(let s of sides){
+ for(let dx of [.82,1.08])panel(pt(dx*s,.116,.23),.033,.009,d-.798,0xcaa15c,'weft')
+ for(let i=0;i<Math.floor((d-.91)/.338);i++){
+ let zz=.779+i*.338-R
+ for(let j of sides){
+ let q=pt(.951*s,.124,zz+j*.146)
+ brass(q,pt((.95+.071*j)*s,.124,zz+.004),.012)
+ brass(q,pt((.95-.071*j)*s,.124,zz+.004),.008)
+ }
+ }
+ }
+ // Rear relief, narrow hanging scrolls of the Covenant.
+ panel(pt(0,1.469,z+.078),3.386,2.674,.129,ink,'weft')
+ for(let s of sides)for(let k of [-1,1]){
+ let xx=s*(w*.5-.34)
+ for(let i=0;i<3;i++){
+ let p=pt(xx-s*.145,.61+i*.67,k*d*.17)
+ for(let a of sides){
+ let path=[]
+ for(let j=0;j<=9;j++){
+ let t=j/9,spiral=t*PI*.96
+ let q=p.clone().add(V(-.02*s,(t-.5)*.578,a*.214*sin(spiral)))
+ path.push([...q,.016])
+ }
+ sweep(b,path,0x9c783c,'bronze',4,9)
+ }
+ }
+ }
+ if(lvl<3){
+ // Duplicate copies of the covenant are read at these small writing desks.
+ for(let s of sides){
+ if(sunken&&lvl>0&&s===(lvl===1?1:-1))continue
+ const x=s*(lvl===0?3.46:2.342),a=R-1.37
+ panel(pt(x,.59,a),1.818,.107,.961,0x86442b,'timber')
+ for(let side of sides)for(let k of sides)panel(pt(x+.787*side,.328,a+.351*k),.089,.526,.091)
+ for(let j=0;j<3;j++)panel(pt(x-.339,.662+.02*j,a-.08+j*.05),.608,.023,.532,0xecd599,'weft')
+ for(let j=0;j<6;j++)panel(pt(x-.51+.078*j,.718,a+.041),.012,.008,.341-.057*sin(j*.7),0x42211a,'weft')
+ vessel(b,pt(x+.584,.65,a),.246,.107,0x4e8982)
+ for(let j=0;j<5;j++)post(pt(x+.581,.75,a),pt(x+.581+.091*sin(j*1.436),1.11-.014*j,a+.09*cos(j*1.41)),.013,0xa76732)
+ }
+ }
+ for(let s of sides){
+ panel(pt(s*1.769,1.481,z+.17),.15,2.69,.18,0x653525)
+ for(let k of [-1,1]){
+ brass(pt(s*(1.59+k*.037),.47,z+.167),pt(s*(1.59+k*.037),2.721,z+.167),.014)
+ }
+ for(let j=0;j<8;j++){
+ let h=.381+j*.319
+ brass(pt(s*1.691,h,z+.258),pt(s*1.814,h,z+.258),.026)
+ }
+ for(let x of [2.116,2.621]){
+ let tone=x>2.5?ink:ink2,high=2.53+(x>2.5?.09:0),low=.664+(x>2.5?.31:0)
+ panel(pt(s*x,(high+low)*.5,z+.129),.416,high-low,.042,tone,'weft')
+ for(let h of [high,low])brass(pt(s*x-.26,h,z+.128),pt(s*x+.26,h,z+.128),.031)
+ for(let j=0;j<5;j++){
+ let y=high-.235-.276*j
+ panel(pt(s*x,y,z+.16),.115,.115,.023,j===1?0xe4a546:0xb6904d,'bronze',.7854)
+ }
+ }
+ for(let k=0;k<4;k++){
+ let pts=[]
+ for(let j=0;j<=9;j++){
+ let t=j/9
+ pts.push([...pt(s*(.362+.91*t+.088*k),1.296+.89*t+.18*sin(t*4.84+k)*sin(t*PI)+k*.193,z+.207),.031*(1.-t*.81)])
+ }
+ sweep(b,pts,0xcd934b,'bronze',6,13)
+ }
+ let x=w*.5-.34
+ for(let sign of sides){
+ post(pt(s*x,.08,sign*(R-.29)),pt(s*x,2.81,sign*(R-.29)),.131,0x93402b)
+ }
+ // Cupboards and scroll compartments.
+ let cx=s*(2.86+(w/2-2.87)*.51),span=w/2-3.19
+ if(sunken&&lvl===0&&s>0){cx=4.628;span=1.086}
+ for(let k of [-1,1])panel(pt(cx+k*.5*span,1.35,z+.347),.093,2.566,.65)
+ for(let j=0;j<5;j++){
+ let h=.25+j*.573
+ panel(pt(cx,h,z+.334),span+.15,.094,.689,0x935433,'timber')
+ if(j===4)continue
+ let n=max(1,Math.floor(span/.487))
+ for(let k=0;k<n;k++){
+ let x=cx-span*.5+(k+.5)*span/n
+ if((j+k+lvl+s)%4===1||lvl===2){
+ let size=.27+.157*sin(3.14*k+j)**2
+ vessel(b,pt(x,h+.046,z+.342),size,.149,[0xa97459,0x729385,0x739c9e,0x7a4b24][j])
+ }else{
+ for(let l=0;l<3;l++){
+ let m=z+.329
+ panel(pt(x,h+.094+l*.087,m),.358-l*.016,.078,.413,0xcbac7e,'weft')
+ panel(pt(x,h+.123+l*.087,m),.368,.021,.417,[ink,ink2,0x45473a][l],'weft')
+ panel(pt(x-.093,h+.092+l*.087,m),.022,.087,.432,0xd6a867,'bronze')
+ }
+ }
+ }
+ }
+ const sx=2.219*s
+ post(pt(sx,.103,z+1.06),pt(sx,.986,z+1.06),.069,0xb07837)
+ b.put('disc','bronze',pt(sx,.142,z+1.06),[.229,.086,.229],metal)
+ b.put('disc','bronze',pt(sx,.956,z+1.06),[.234,.092,.234],metal)
+ lamp(b,pt(sx,1.131,z+1.06),.353)
+ for(let i=-1;i<=1;i++){
+ let v=pt((w/2-.377)*s,1.324,i*d*.173)
+ let w1=d*.153
+ panel(v,.137,1.772,w1,ink,'weft')
+ for(let x of [-1,1])post(pt(s*(w/2-.48),.406,i*d*.173+x*.5*w1),pt(s*(w/2-.48),2.283,i*d*.173+x*.5*w1),.056)
+ }
+ if(sunken&&((lvl===1&&s>0)||(lvl===2)))continue
+ let c=pt((w/2-(sunken?.614:1.16))*s,.091,.63)
+ vessel(b,c,.712,.349,0x6c908a)
+ for(let k=0;k<6;k++){
+ let t=c.clone().add(circle(.323,k*2.399,.98+.34*sin(k)))
+ post(c.clone().addScaledVector(up,.658),t,.013,0x647d35,'solid')
+ b.put('leaflet','leaf',t,[.277,.39,.293],0x8b9d39,rot(.61,k))
+ flowers(b,t,.24,0xf9b882)
+ }
+ }
+ for(let x of [-1.16,-.64,.64,1.16]){
+ panel(pt(x,.45,-R+1.39),.048,.746,.073,metal,'bronze')
+ }
+ for(let y of [.216,.731])brass(pt(-1.373,y,-R+1.391),pt(1.373,y,-R+1.391),.021)
+ let q=pt(0,.991,-R+1.166)
+ b.put('disc','bronze',q,[.391,.058,.29],metal)
+ if(lvl===3||lvl===0){
+ b.put('stag','ceramic',q.clone().addScaledVector(up,.045),.264,0xfce8a5,rot(0,-.42,0))
+ }else{
+ vessel(b,q,.241,.137,ink)
+ for(let i=-2;i<=2;i++)brass(q.clone().addScaledVector(up,.196),q.clone().add(V(i*.049,.532,0)),.008)
+ }
+ brass(pt(0,2.574,.31),pt(0,2.834,.31),.018)
+}
 function sanctum(b,p,w,d,lvl){
  const h=storey,cap=lvl===0?1.06:.89
  let reach=lvl===0?1.91:lvl===3?1.57:1.37
@@ -291,11 +451,13 @@ function sanctum(b,p,w,d,lvl){
  let high=front-1.04
  box(pt(0,.451,-high),width,.77,.663,0xac6239)
  box(pt(0,.879,-high),width+.24,.144,.83,0xc99755)
- box(pt(0,.092,.23),2.29,.041,d-.74,0x8f3232)
+ furnish(b,pt,w,d,lvl)
  for(let s of sides){
  for(let k=0;k<3;k++){
- let couch=pt(s*(1.718+.4*k),.182,.13)
- b.put('disc','ceramic',couch,[.329,.194,.331],0x74462e)
+ let couch=pt(s*(1.718+.713*k),.179,.13+.063*sin(s+k))
+ b.put('disc','weft',couch,[.324,.164,.313],0x9b562d)
+ b.put('disc','weft',couch.clone().addScaledVector(up,.085),[.294,.024,.295],lvl%2?0x774033:0x466665)
+ b.put('disc','bronze',couch.clone().addScaledVector(up,.066),[.339,.022,.326],0xb0854e)
  }
  for(let j=0;j<2;j++){
  let pt0=pt(s*(width*.37-j*.23),1.263,-high)
@@ -324,7 +486,7 @@ export function palace(b){
  let levels=[[22,24.6,14.7,7.2,1],[31.8,18.6,9.3,5.1,1],[40.8,13.2,8.35,4.57,1],[49.5,8.1,12.8,5.67,1],[58.4,3,7,3.2,0]]
  for(let [z,y,w,d,on] of levels){
  let width=w+(on?6.6:3.3),front=z+d/2+2
- deck(b,V(0,y,z),width,d+4,1,on?width:3.7)
+ deck(b,V(0,y,z),width,d+4,1,on?width:3.7,z===31.8)
  if(on)for(let s of sides)line(b,V(s*1.85,y,front),V(s*(w/2-.53),y,front),.92,1.42,true)
  for(let s of sides){
  for(let j=0;j<3;j++){

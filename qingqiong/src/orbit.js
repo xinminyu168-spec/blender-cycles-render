@@ -1,9 +1,12 @@
+import {crossSection} from './section.js'
+import plan from '../art/chambers.json'
 import {T,V,up,mix,min,max,clamp,abs,PI,tau,ss,sin,cos,hypot} from './mesh.js'
 const $=n=>document.getElementById(n)
 export function panorama(app,world,note){
  let {camera}=app
  let active=false,spin=false,pivot=V(0,28,10),aim=pivot.clone(),theta=.28,az=theta,phi=.43,alt=phi,radius=151,zoom=radius
- let remaining=0,cut=false
+ let remaining=0,cut=false,section=false
+ const cap=crossSection(app)
  const groves=[]
  app.scene.traverse(o=>{if(o.userData.grove)groves.push(o)})
  function cull(eye){
@@ -26,8 +29,39 @@ export function panorama(app,world,note){
  zoom=radius=world?393:180
  if(camera.aspect<1.02)zoom=radius*=1.42
  }
+ function sectionHeight(h){
+ app.u.slice.value=h;cap(h)
+ $('cutY').value=h.toFixed(2)+' m'
+ let i=plan.levels.findIndex(l=>h>=l.y&&h<=l.y+3.16)
+ $('cutName').textContent=i>=0?plan.levels[i].name:h<6.84?'树根平台':h>27?'上部树干':h>10.22&&h<12.21?'东侧小屋':'树腹阶廊'
+ for(let el of document.querySelectorAll('[data-room]'))el.setAttribute('aria-pressed',String(+el.dataset.room===i))
+ }
+ function focusRoom(i){
+ let l=plan.levels[i],y=l.y+1.67
+ $('sectionY').value=y;sectionHeight(+$('sectionY').value)
+ aim.set(0,l.y+.69,(l.veranda+l.back)*.5)
+ alt=1.121;az=-.194;zoom=clamp((i===3?25.8:22.46)*max(1,1.24/camera.aspect),18,49)
+ spinMode(false)
+ }
+ function inspect(v){
+ if(!active)return
+ section=v
+ $('cutTree').setAttribute('aria-pressed',String(v));$('slicer').hidden=!v
+ if(v){$('notice').style.opacity=0;cut=false;$('cutaway').setAttribute('aria-pressed','false');focusRoom(0)}
+ else {cap(20000);app.u.slice.value=20000;reset()}
+ }
+ $('sectionY').oninput=e=>{
+ let h=+e.target.value
+ sectionHeight(h)
+ let z=h<8.4?45.84+(8.4-h)*2.2:h<13.9?45.84-1.73*(h-8.4):h<17.5?36.24-1.045*(h-13.9):h<26?32.5-1.46*(h-17.5):20.1-.42*(h-26.)
+ aim.set(0,h-.78,z)
+ }
+ $('cutTree').onclick=()=>inspect(!section)
+ for(let b of document.querySelectorAll('[data-room]'))b.onclick=()=>focusRoom(+b.dataset.room)
  function setCut(v){
+ section=false;$('slicer').hidden=true;$('cutTree').setAttribute('aria-pressed','false')
  cut=v
+ cap(v?44:20000)
  app.u.slice.value=v?44:20000
  $('cutaway').setAttribute('aria-pressed',String(v))
  }
@@ -48,6 +82,7 @@ export function panorama(app,world,note){
  $('axis').onclick=()=>spinMode(!spin)
  $('cutaway').onclick=()=>setCut(!cut)
  $('vertical').onclick=()=>{
+ if(section){alt=PI*.4997;az=0;return}
  alt=PI*.4997;az=0;zoom=max(zoom,world?370:138)
  if((!world||aim.y<45)&&hypot(aim.x,aim.z)<93)setCut(true)
  }
@@ -97,5 +132,5 @@ export function panorama(app,world,note){
  cull(p)
  camera.lookAt(pivot);camera.rotation.reorder('YXZ')
  }
- return {get active(){return active},set,focus,move,wheel,tick,pivot}
+ return {get active(){return active},set,focus,move,wheel,tick,pivot,get section(){return section},inspect}
 }

@@ -111,7 +111,23 @@ function bearing(b,p,w,d,R,t){
  let g=collar(b,R,p.x+.25*t)
  for(let z of lr){
  let A=g(z)
- let F=pos(p,t*(w*.5+.081),-.533,z*(d*.408))
+ const end=V(p.x+t*(w*.5+.096),A.y,p.z+z*(d*(z>0?.502:.438)))
+ if(abs(A.z-end.z)>.87||abs(A.x-end.x)>.883){
+ // Saddle arms bring each line of action outside the projecting roof.
+ // Intermediate bronze shoes spread compression at the turn.
+ let inner=A.clone().lerp(R.p,.54)
+ let tip=end.clone().addScaledVector(up,-.338)
+ let seat=V(end.x,A.y-.24,end.z)
+ bar(b,inner,seat,.169,0x765534)
+ bar(b,A,tip,.123,0x947042)
+ bar(b,inner.clone().addScaledVector(up,.576),tip,.081,0x785632)
+ iron(b,pos(tip,0,-.122,0),pos(seat,0,.263,0),.097)
+ let axis=seat.clone().sub(inner).normalize()
+ wrap(b,seat.clone().lerp(inner,.125),axis,.19,.361,0xa77842,6)
+ A=tip
+ }
+ let F=pos(p,t*(w*.5+.081),-.533,z*(d*(z>0?.496:.408)))
+ if(z>0)bar(b,F,pos(F,-t*.28,0,-d*.118),.149,0x63422e)
  sling(b,A,F)
  iron(b,F,pos(F,-t*.78,0,0),.146,0x8e713d)
  let s=pos(F,-t*.32,0,0)
@@ -127,7 +143,7 @@ function bearing(b,p,w,d,R,t){
  if(z>0&&rnd()<.73)creeper(b,A,min(rnd(2.2,5.63),.74*A.distanceTo(F)),1.22,pick(moss))
  }
 }
-function basket(b,p,w,d,style){
+function basket(b,p,w,d,style,gate,reverse=false){
  // Exposed cantilever ribs and a curved woven belly below the planked floor.
  let half=w/2,deep=d/2
  const at=(x,y,z)=>pos(p,x,y,z)
@@ -185,21 +201,31 @@ function basket(b,p,w,d,style){
  let k=Math.ceil(w/1.25)
  for(let i=0;i<=k;i++){
  let p0=at(mix(-x,x,i/k),0,z*s)
+ if((s>0?gate:reverse)&&abs(p0.x-p.x)<.878)continue
  bar(b,p0,pos(p0,0,1.045,0),.064,0xa47749)
  wrap(b,pos(p0,0,.83,0),up,.078,.138,0xd6b87d,3)
  if(i===0||i===k)iron(b,pos(p0,0,1.01,0),pos(p0,0,1.13,0),.085,0xb79049)
  }
  for(let h of [.118,.44,.93]){
  let a=at(-x,h,z*s),d=at(x,h,z*s)
- if(h===.44)cable(b,a,d,.032,.079,0x7b6442,14)
+ if(s>0?gate:reverse){
+ for(let sign of lr){
+ let v=at(.89*sign,h,z*s),end=at(sign*x,h,z*s)
+ if(h===.118)bar(b,at(.89*sign,0,z*s),at(.89*sign,1.04,z*s),.071)
+ if(h===.44)cable(b,v,end,.032,.047,0x7b6442,6)
+ else bar(b,v,end,.068,0xb1814a)
+ }
+ }
+ else if(h===.44)cable(b,a,d,.032,.079,0x7b6442,14)
  else beam(b,at(0,h,z*s),x*2+.35,.103,.127,0xb1814a)
  }
  bar(b,at(half*.985*s,0,.52),at(half*.985*s,1.02,.52),.067)
  for(let h of [.32,.94])bar(b,at(x*s,h,-z),at(half*.985*s,h,.52),.044)
- let a=at(s*(x-.03),-.022,z-.14)
+ let a=at(s*(x-.22),-.022,z-.12)
  garden(b,a,rnd(.51,1.13),rnd(1.51,4.66))
  for(let j=0;j<4;j++){
  let q=at(rnd(-.76,.76)*x,-.042,s*(z+.09))
+ if(s>0&&gate&&abs(q.x-p.x)<1.06||s<0&&reverse&&abs(q.x-p.x)<1.06)continue
  if(j<2)garden(b,q,rnd(.58,.83),rnd(.87,2.89))
  else creeper(b,q,rnd(1.56,3.38),.71,0x5b7826)
  }
@@ -408,7 +434,7 @@ function face(b,p,w,d,style,second){
  nail(b,pos(q,0,0,.061))
  }
 }
-function vessel(b,p,h,r,color,crate=false){
+export function vessel(b,p,h,r,color,crate=false){
  let profile=crate?[[0,.84],[.08,.93],[.28,1],[.76,.97],[.94,.88],[1,.84]]:[[0,.71],[.11,.8],[.48,1],[.73,.94],[.88,.51],[.98,.56],[1,.63]]
  let g=b.surf(crate?'timber':'ceramic')
  g.grid(14,profile.length-1,(u,v,i,j)=>{
@@ -510,17 +536,131 @@ function pulley(b,p,h){
  vessel(b,basket,.5,.319,0xc99956,true)
  for(let k of lr)rope(b,end,pos(basket,k*.32,.39,0),.019)
 }
-export function residence(b,rings,index,y,w,d,id,tall=false){
- let R=rings[index],p=V(R.p.x,y,R.p.z)
- basket(b,p,w,d,id%4)
- cottage(b,p,w,d,id,tall)
+// Open-sided relays keep the path between full residences unobstructed.
+// Split bamboo awnings are stitched to radial purlins. Some booths have an
+// enclosed rear counter, others only a bench for the crossing keeper.
+function relay(b,p,w,d,id){
+ const closed=id===2||id===4||id===5||id===9
+ const q=(x,y,z)=>pos(p,x,y,z-d*.098)
+ const n=id===6||id===10?6:8,phase=PI/n
+ const height=closed?3:2.617
+ const roofHeight=height+(id===4||id===6?.921:id===2?1.188:1.523)
+ const W=w*.341,D=d*.271
+ const post=(j,h=0,r=1)=>q(sin(j*tau/n+phase)*W*r,h,cos(j*tau/n+phase)*D*r)
+ for(let j=0;j<n;j++){
+ let foot=post(j),top=post(j,height)
+ let leg=post(j+1),head=post(j+1,height)
+ bar(b,foot,top,.089,0x88442b)
+ for(let h of [.14,.28,height-.447,height-.263]){
+ iron(b,post(j,h),post(j,h+.054),.111,0x8f683c)
+ }
+ for(let y of [height-.374,height-.137,height]){
+ bar(b,post(j,y),post(j+1,y),.083,y===height?0xa76e3b:0x663726)
+ }
+ for(let k of lr)strut(b,post(j,height-.744),post(j+Math.sign(k),height).lerp(top,.59),.116,red)
+ let mid=foot.clone().lerp(leg,.5),span=foot.distanceTo(leg),a=Math.atan2(foot.z-leg.z,leg.x-foot.x)
+ if(mid.z<p.z-.17&&closed){
+ b.box(pos(mid,1e-4,1.438,0),[span,2.834,.109],0x7f3925,rot(0,a),'panel')
+ let out=mid.clone().sub(q(0,0,0)).normalize()
  for(let s of lr){
+ let center=mid.clone().addScaledVector(out,s*.081)
+ b.box(pos(center,0,1.473,0),[span-.149,1.251,.051],id===9?0xce4433:0xc37133,rot(0,a),'paper')
+ for(let k=1;k<=4;k++){
+ let f=foot.clone().lerp(leg,k/5).addScaledVector(out,s*.13)
+ bar(b,pos(f,0,.8,0),pos(f,0,2.174,0),.023,0x582b22)
+ }
+ }
+ }
+ if(j%3===0&&id!==4){
+ let c=post(j,height-.888,1.134)
+ rope(b,c,post(j,height,1.108),.016)
+ lamp(b,c,.274)
+ }
+ }
+ const surf=b.surf('tile'),soffit=b.surf('timber')
+ const point=(j,t,k=1)=>{
+ let a=j*tau/n+phase
+ let x=sin(a),z=cos(a)
+ let r=1-.069*(1-cos(tau*j))
+ let h=height+(roofHeight-height)*(1.-t)**1.941+.396*t**4*(.5+.5*cos(j*tau))+.08*sin(a*3.04)
+ return q(x*(t*(w*.55+.046)+.057)*r*k,h,z*(t*d*.499+.057)*r*k)
+ }
+ const tiles=[0x545641,0x634431,0x5a604e,0x46504a]
+ const N=n*7
+ for(let m of [surf,soffit])m.grid(N,9,(u,v)=>{
+ let v0=point(u*n,v)
+ if(m===soffit)v0.y-=.189
+ m.add(v0,m===surf?tone(tiles[id%4],.78+.163*ns(v0.x,v0.z)):0x844626,v0.x*.48,v0.z*.49)
+ },m===surf)
+ for(let j=0;j<N;j++){
+ let t=j*n/N,a=point(t,1),d1=point(t+n/N,1)
+ bar(b,a,d1,.081,0x5b3827)
+ if(j%7===0){
+ let path=[]
+ for(let k=0;k<=10;k++)path.push([...pos(point(t,k/10),0,.071,0),.083])
+ let e=point(t,1,1.112);e.y+=.198
+ path.push([...e,.019])
+ sweep(b,path,0x958458,'bronze',6,12)
+ }else if(j%2===0){
+ bar(b,pos(a,0,-.146,0),pos(point(t,.356),0,-.142,0),.068,0x8f582e)
+ if(rnd()<.25)garden(b,point(t,.94),.354,0)
+ }
+ }
+ let tip=q(0,roofHeight,0)
+ b.put('disc','bronze',tip,[.244,.187,.244],0x855b32)
+ b.orb(pos(tip,0,.174,0),[.137,.211,.137],0xb16a30,undefined,'bronze')
+ if(id===4||id===9||id===6){
+ b.put('disc','timber',q(0,.783,-.019),[.617,.122,.617],0xb07949)
+ b.put('disc','timber',q(0,.393,-.019),[.18,.737,.18],0x865129)
+ for(let k=0;k<5;k++){
+ let p=q(.431*sin(k*2.4),.863,.318*cos(k*2.4))
+ vessel(b,p,rnd(.197,.276),.136,pick([0xae9369,0x8bb8a8,0xb86a54,0xb99465]))
+ }
+ }else{
+ let a=q(0,.36,-.549)
+ beam(b,a,w*.349,.093,.41,0x855036)
+ for(let s of lr)bar(b,pos(a,s*w*.146,-.389,0),pos(a,s*w*.146,0,0),.067)
+ }
+ let light=q(0,1.982,.03)
+ rope(b,light,tip,.021);lamp(b,light,id===9?.552:.388)
+ if(id===5||id===6||id===2){
+ for(let k=0;k<2;k++)vessel(b,q(W*.84,.031,(k-.44)*.447),.439,.21,0xa77742,true)
+ }
+}
+export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
+ let R=rings[index],p=seat||V(R.p.x,y,R.p.z)
+ basket(b,p,w,d,id%4,[0,2,5,9].includes(id),!!seat&&[1,10].includes(id))
+ if(seat&&![1,3,7].includes(id))relay(b,p,w,d,id)
+ else cottage(b,p,w,d,id,tall)
+ for(let s of lr){
+ if(seat&&id===5&&s<0){
+ for(let z of lr){
+ let v=pos(p,s*w*.43,-.36,z*d*.387)
+ bar(b,v,pos(v,-.75,-2.65,.61),.198,0x997047)
+ bar(b,v,pos(v,-1.84,.15,-1.21),.175,0x997047)
+ }
+ continue
+ }
  let j=index,k=Math.sign(rings[index+1].p.x-p.x)*s
- while(j>2&&j<rings.length-2&&(rings[j].p.x-p.x)*s<w*.49)j+=k
+ while(j>2&&j<rings.length-2&&(rings[j].p.x-p.x)*s<w*.493)j+=k
  bearing(b,p,w,d,rings[j],s)
  }
+ if(seat){
+ for(let j=0;j<12;j++){
+ let s=pick(lr),x=rnd(-.37,.37)*w
+ let a=pos(p,x,-.446,s*d*.421)
+ let len=rnd(.69,6.318)
+ let path=[]
+ for(let k=0;k<=6;k++){
+ let t=k/6
+ path.push(pos(a,.156*sin(t*6.13+j),-len*t,.148*cos(4.73*t+j)))
+ }
+ thread(b,path,0x756244,rnd(.025,.057),'bark',7)
+ if(j%5===1)creeper(b,a,len*.92,.758,pick(moss))
+ }
+ }
  if(id===1||id===4||id===7)pulley(b,pos(p,w*.4,.05,d*.482),id===1?6.75:4.73)
- let q={p,id,w,d,y,offset:Math.min(d*.29,1.89),tall}
+ let q={p,id,w,d,y,offset:Math.min(d*(id===4||id===2||id===9?.221:.282),2.33),tall}
  homes.push(q)
  return q
 }
@@ -537,6 +677,7 @@ export function footway(b,A,D,w=1.51,drop=.52){
  let pitch=steps?0:-Math.atan2(dy-4*deflect*(1-t*2),dx)
  b.box(pt,[w+rnd(.014,.109),steps?.182:.126,dx/n/Math.cos(pitch)*(steps?1.07:.953)],tone(0xd8b988,rnd(.77,1.08)),rot(pitch,a,rnd(-.016,.016)),'timber')
  for(let s of lr)nail(b,Q(t,s*.81,.006),.019)
+ if(!steps)b.box(Q(t,0,-.132),[w*.942,.039,dx/n/Math.cos(pitch)*1.031],0x70442b,rot(pitch,a),'timber')
  }
  for(let s of lr){
  for(let j=0;j<nst;j++){
@@ -555,6 +696,6 @@ export function footway(b,A,D,w=1.51,drop=.52){
  }
  bar(b,Q(1,s,-.17),Q(1,s,1.09),.066,0x9c693f)
  }
- if(dx>2.1)walkways.push({A,D,dx,dy,Q,ang:a})
+ if(dx>.54)walkways.push({A,D,dx,dy,Q,ang:a})
 }
 

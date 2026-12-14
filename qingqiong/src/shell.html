@@ -58,8 +58,13 @@
  <button id="weather" title="四季与天气 (T)"><svg><use href="#cloud"/></svg><span>时令</span></button>
 </div>
 <div id="orbitTools" hidden>
- <button id="vertical" title="正俯视">俯视</button><button id="cutaway" aria-pressed="false">隐冠</button><button id="axis" title="自动环绕一周">环绕</button><button id="refocus" title="恢复全景">复位</button>
+ <button id="vertical" title="正俯视">俯视</button><button id="cutaway" aria-pressed="false">隐冠</button><button id="cutTree" title="树腹剖面 (X)" aria-pressed="false">剖面</button><button id="axis" title="自动环绕一周">环绕</button><button id="refocus" title="恢复全景">复位</button>
 </div>
+<section id="slicer" hidden aria-label="树腹水平剖面">
+ <label for="sectionY"><b id="cutName">盟约门厅</b><output for="sectionY" id="cutY"></output></label>
+ <input type="range" aria-label="剖面高度（米）" min="1.8" max="42" step=".05" value="8.45" id="sectionY">
+ <div><button data-room="0">门厅</button><button data-room="1">草木房</button><button data-room="2">藏契阁</button><button data-room="3">正殿</button></div>
+</section>
 <div id="indicator"></div>
 <div id="stick"><i></i></div>
 <div id="climb"><button data-key="KeyE" aria-label="上升">＋</button><button data-key="KeyQ" aria-label="下降">−</button></div>

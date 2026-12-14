@@ -140,6 +140,32 @@ export function cable(b,a,d,r,sag,c=0x695543,steps=12){
  b.bar(last,p,r,c,'solid','thread');last=p
  }}
 export function clearGroup(o){o.traverse(a=>{if(a.userData.owned)a.geometry.dispose();if(a.isInstancedMesh)a.dispose()});o.removeFromParent()}
+// The hollow base is a quantised, watertight shell. Room reveals and the
+// rise of each covered stair share their vertices with the carved trunk.
+export async function heartwood(data){
+ const ab=await new Response(new Blob([Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const [nv,nf]=new Uint32Array(ab,0,2),d=new Float32Array(ab,8,6),q=new Uint16Array(ab,32,3*nv)
+ const p=new Float32Array(3*nv),c=new Float32Array(3*nv),st=new Float32Array(2*nv)
+ const g=new T.BufferGeometry()
+ for(let k=0;k<p.length;k+=3)for(let j=0;j<3;j++)p[k+j]=d[j]+q[k+j]/65535*d[3+j]
+ g.setAttribute('position',new T.BufferAttribute(p,3))
+ g.setIndex(new T.BufferAttribute(new Uint16Array(ab,32+6*nv,3*nf),1))
+ g.computeVertexNormals()
+ const n=g.attributes.normal.array
+ for(let i=0;i<nv;i++){
+ const k=3*i,x=p[k],y=p[k+1],z=p[k+2],h=abs(x),r=hypot(x,z*.61)
+ let v=ns(x*.29+.037*y,z*.374-y*.064)
+ let outward=((x*n[k]+.53*z*n[k+2])/max(1,r))
+ let moss=ss(.33,.88,n[k+1]+.26*v)*ss(.12,.79,outward)*.64*ss(38,17,y)
+ let color=blend(0xc3916f,0x96ae46,moss)
+ let brightness=(.89+.16*v+.072*ns(x*.73-y*.173,z*.617))*(.78+.27*ss(-.08,.92,outward))
+ c.set(tone(color,brightness),k)
+ st[2*i]=atan2(x,z*.594)*3.71+y*.047+.12*cos(y*.41)+.16*sin(x*.69+y*.32)
+ st[2*i+1]=(y-.55*z-.13*h)/6.36
+ }
+ g.setAttribute('color',new T.BufferAttribute(c,3));g.setAttribute('uv',new T.BufferAttribute(st,2))
+ shapes.heartwood=g
+}
 export async function animal(data,key){
  const ab=await new Response(new Blob([Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let [nv,nf]=new Uint32Array(ab,0,2),d=new Float32Array(ab,8,6),p=[],c=[],n=[]

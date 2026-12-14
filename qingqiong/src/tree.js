@@ -1,6 +1,8 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,floor} from './mesh.js'
 import {plume,sapling,fern,broad} from './leaf.js'
-import {lamp,palace,pendant,bridge,deck,hall} from './city.js'
+import {cambium,outbuildings} from './aging.js'
+import {heart} from './heart.js'
+import {lamp,pendant,bridge,deck,hall,roof} from './city.js'
 import {residence,footway,banner} from './dwell.js'
 const bark=(p,d,t,a,f)=>tone(blend(0xcd9b79,0x839348,ss(.32,.88,d.y)*.81),(.91+.17*ns(p.x*.18+p.y*.08,p.z*.24))*(.91+clamp((f-1)*1.95,-.39,.28)))
 export function limb(b,path,n=14,steps=16,k=.17){
@@ -53,9 +55,14 @@ function sentinel(b,s,width,z,h){
  }
 }
 function branchTown(b,s){
- let path=[[9,34,0,7.84],[22,27.4,6,4.89],[35,26.2,11,3.78],[47,29.3,14,3.61],[59,36.3,13,4.07],[71,48.4,10,4.94],[82,60,3,6.8],[88,68,-4,6.5],[81,76,-10,.81]].map(([x,y,z,r])=>[s*x,y+(s>0?1.1*sin(x/5):0),z+(s>0?-3:0),r])
- let rings=limb(b,path,29,160,.16)
- sentinel(b,s,84,0,151)
+ const west=s<0
+ // Two unequal, rising arms. Anchors are located in physical metres along
+ // parallel-transported rings, independent of the number of tessellation steps.
+ let path=(west?[[8.5,29.88,3,5.56],[19.7,29.27,4.34,3.55],[29.1,29.89,11.4,2.64],[38.6,32.98,10.42,2.43],[48.2,37.11,12.27,3.32],[55.51,43.54,10.67,3.66],[65.8,52.46,7.87,4.63],[78.12,63.16,4.61,5.57],[89.63,72.11,-3.42,6.21],[84.64,79,-8,.89]]:
+ [[8.5,30.47,2.7,5.81],[20.1,30.432,6.35,3.42],[31.86,31.567,10.39,2.95],[42.71,36.39,10.83,3.16],[50.8,42.54,12.35,3.21],[60.6,52.16,12.23,4.49],[71.3,58.49,8.23,5.04],[78.37,63.52,5.12,5.63],[90.42,70.89,-2,6.87],[83.4,79,-11,.85]]).map(([x,y,z,r])=>[x*s,y,z,r])
+ let rings=limb(b,path,37,180,.205)
+ let after=x=>rings.reduce((k,R,i)=>abs(R.p.x-x*s)<abs(rings[k].p.x-x*s)?i:k,5)
+ sentinel(b,s,94,-4.5,151)
  for(let j=0;j<19;j++)plume(b,V(s*rnd(72,93),rnd(70,80),rnd(-19,7)),rnd(7,13),rnd(5,9),pick([0x50782e,0x789332,0x819945]),1)
  for(let j=0;j<7;j++){
  let q=[],a=rnd(0,tau)
@@ -67,33 +74,71 @@ function branchTown(b,s){
  }
  let houses=[]
  srand(s<0?71980:37423)
- const profile=s<0?[[27,12.52,6.08,5.27],[46,14.53,8.58,6.93],[68,18.92,9.46,7.61],[96,26.93,8.31,6.93]]:[[25,11.43,5.85,5.69],[44,11.77,7.68,6.65],[66,17.66,8.69,7.05],[98,26.47,9.76,7.15]]
- for(let i=0;i<profile.length;i++){
- let [idx,y,w,d]=profile[i]
- let q=residence(b,rings,idx,y,w,d,(s<0?[0,3,1,2]:[5,6,4,7])[i],s<0?i===2:i===3)
+ const profile=west?[
+ [27.42,19.64,15.86,4.50,4.65,0],[37.89,25.50,10.05,5.91,5.29,4],[47.76,26.89,13.14,9.71,6.42,3],[59.24,32.61,4.5,5.74,5.36,2],[64.72,33.08,14.41,10.56,7.44,1]
+ ]:[
+ [19.61,23.53,10.19,5.31,5.63,5],[25.41,23.47,10.49,4.41,4.33,6],[31.44,22.71,10.76,4.61,4.51,8],[40.76,27.11,8.49,3.88,4.31,9],[43.74,25.09,15.1,4.85,4.52,10],[56.45,29.03,13.14,11.18,7.59,7]
+ ]
+ for(let [x,y,z,w,d,id] of profile){
+ const q=residence(b,rings,after(x),y,w,d,id,false,V(s*x,y,z))
  houses.push(q)
  }
+ const shelf=(p,w,d,sideBars=false)=>{
+ for(let i=0;i<12;i++)b.box(p.clone().add(V(0,-.069,d*((i+.5)/12-.5))),[w,.138,d/12-.014],tone(0xbc9163,rnd(.71,1.13)),rot(.004,0,rnd(-.004,.004)),'timber')
+ for(let k of [-1,1]){
+ let x=k*(.5*w-.29),q=p.clone().add(V(x,-.236,0))
+ b.box(q,[.219,.227,d+.23],0x654132,undefined,'timber')
+ for(let t of [-1,1]){
+ let v=q.clone().add(V(0,.04,t*d*.441))
+ b.bar(v,v.clone().add(V(0,1.337,0)),.076,0x906036,'timber')
+ if(t===k)lamp(b,v.clone().add(V(.037,1.427,0)),.31)
+ let foot=v.clone().add(V(-s*max(1.12,abs(p.x)-17.32),-6.9,-.528))
+ b.bar(v,foot,.199,0x785437,'timber')
+ b.bar(v.clone().add(V(-k*w*.618,0,0)),foot,.137,0x8e5e42,'timber')
+ }
+ if(sideBars&&k===s)for(let y of [.51,1.09])b.bar(q.clone().add(V(0,y,.44*d)),q.clone().add(V(0,y,-.44*d)),.055,0x895538,'timber')
+ }
+ }
+ // The outer pairs sit one behind the other. A bridge turns into a matching
+ // rear bay instead of climbing diagonally through a front corner sling.
+ let near=houses[0],port=(q,k)=>q.p.clone().add(V(k*q.w*.491,0,q.offset))
+ let docking=west?V(-27.39,20.729,23.41):V(19.81,23.713,16.799)
  for(let i=0;i<houses.length;i++){
- let {p,w,d,offset}=houses[i],prev=houses[i-1]
- let a=prev?prev.p.clone().add(V(s*prev.w*.468,0,prev.offset)):V(16.2*s,12.33,10)
- let e=p.clone().add(V(-s*w*.468,0,offset))
- footway(b,a,e,1.359,min(.96,e.distanceTo(a)*.078))
- droop(b,a.clone().add(V(0,-.45,.34)),e.clone().add(V(0,-.45,.34)),rnd(1.4,2.7))
- if(i%2===0&&prev)banner(b,a.clone().add(V(0,2.93,-.6)),e.clone().add(V(0,2.98,-.6)),.52,9)
+ let h=houses[i],{p,w,d,offset}=h,prev=houses[i-1]
+ let a=prev?port(prev,s):docking.clone().add(V(0,0,-1.79))
+ let e=prev?port(h,-s):p.clone().add(V(0,0,d*.49))
+ if(i===4){
+ a=prev.p.clone().add(V(0,0,prev.d*.49))
+ e=h.p.clone().add(V(0,0,-h.d*.49))
  }
- let last=houses.at(-1)
- let q=last.p.clone().add(V(s*last.w*.463,0,last.offset))
- let r2=rings[118],dock=V(r2.p.x-s*1.1,q.y+4.7,r2.p.z+.81)
- footway(b,q,dock,1.42,.33)
- deck(b,dock,4.62,4.11,1,1.57,true)
+ if(west&&i===3){e.x+=.469;e.z+=.165}
+ let length=a.distanceTo(e)
+ footway(b,a,e,1.187,min(.553,length*.046))
+ if(length>3.72)droop(b,a.clone().add(V(0,-.47,.17)),e.clone().add(V(0,-.477,.21)),rnd(.7,1.447),.87)
+ if(prev&&i%3===0)banner(b,a.clone().add(V(0,2.77,-.82)),e.clone().add(V(0,2.87,-.75)),.31,7)
+ }
+ let last=houses.at(-1),q=port(last,s)
+ let r2=rings[after(west?79.7:74.3)],dock=V(s*(west?79.3:74.3),q.y+(west?4.09:5.65),west?13.19:14.6)
+ footway(b,q,dock.clone().add(V(-2.124*s,0,.71)),1.269,.493)
+ deck(b,dock,4.25,4.11,1,-1,true)
+ for(let x of [-1.61,1.61])for(let z of [-1.35,1.35]){
+ let v=dock.clone().add(V(x,0,z))
+ b.bar(v,v.clone().addScaledVector(up,2.81),.106,0x9f5533,'timber')
+ if(z>0)lamp(b,v.clone().add(V(0,2.27,.22)),.415)
+ }
+ b.box(dock.clone().add(V(0,.37,-1.42)),[2.94,.18,.52],0xc07847,undefined,'timber')
+ for(let k of [-1,1])b.box(dock.clone().add(V(k*1.18,.151,-1.42)),[.26,.39,.42],0x8f4d37,undefined,'timber')
+ roof(b,dock.clone().addScaledVector(up,2.79),4.06,3.71,1.47,0x3f5a56,1)
  for(let u of [-1,1])for(let t of [-1,1]){
- let v=dock.clone().add(V(2*u,-.32,1.79*t))
- b.bar(v,v.clone().setY(r2.p.y),.081,0xac8b63,'rope')
+ let v=dock.clone().add(V(2*u,-.32,1.79*t)),a=r2.p.clone().add(V(u*1.57,0,2.51*t))
+ b.bar(v,a,.081,0xac8b63,'rope')
  }
- let near=houses[0].p
- let docking=V(s*16.2,12.33,10)
- deck(b,docking,5.11,4.79,1,2,true)
- for(let t of [-1,1])b.bar([s*16.94,12,10+1.94*t],[s*12.72,5,10+t],.34,0x91603b,'timber')
+ let hinge=west?V(-18.83,23.76,21.1):V(14.82,23.76,20.97),land=V(11.68*s,23.76,20.69)
+ shelf(docking,3.99,3.83,true);shelf(hinge,west?4.08:2.61,3.37,false)
+ footway(b,docking.clone().add(V(-1.86*s,0,.531)),hinge.clone().add(V((west?1.93:1.179)*s,0,.402)),1.421,.183)
+ footway(b,hinge.clone().add(V((west?-1.91:-1.176)*s,0,.29)),land,1.39,.146)
+ for(let i=0;i<8;i++)vine(b,hinge.clone().add(V(s*rnd(-1.44,1.44),-.12,1.64)),rnd(1.14,4),.039,1)
+ outbuildings(b,s,rings,houses)
  srand(s<0?32917:903752)
   for(let j=0;j<180;j++){
  let R=rings[Math.floor(rnd(4,114))],p=R.p.clone().add(V(0,-R.r*.64,rnd(-.73,.73)*R.r))
@@ -110,10 +155,10 @@ function branchTown(b,s){
  for(let r of [p,q])b.bar(r.clone().add(V(0,-1,0)),r.clone().add(V(0,1.2,0)),.088,0x493927)
  cable(b,p.add(V(0,1,0)),q.add(V(0,1,0)),.05,.32,0x73573b,5)
  }
- banner(b,V(s*13,35,8),V(s*59,38,11),4.36,41)
- droop(b,V(s*24,26,13),V(s*70,41,14),7.6)
- let r=rings[69]
- limb(b,[[s*56,34,r.p.z,3.5],[s*62,36,24,2.6],[s*66,41,29,2.5],[s*66,53,38,1.4],[s*73,69,40,.45]])
+ banner(b,V(s*13,41.3,12.81),V(s*59,44.28,16.33),5.93,36)
+ droop(b,V(s*24,29,13),V(s*70,46.14,14),6.4)
+ let r=rings[after(west?54.4:53.5)]
+ limb(b,[[...r.p,2.56],[s*59,44.52,20,1.93],[s*65,48,26,1.67],[s*66,54.42,34,1.4],[s*73,69,40,.45]],18,27,.202)
  for(let i=0;i<8;i++)plume(b,V(s*rnd(63,77),rnd(53,70),rnd(28,41)),rnd(5,9),4.75,0x698c33)
  for(let j=0;j<2;j++){
  let z=-26-j*13,x=s*(46+j*21)
@@ -191,7 +236,7 @@ function crown(b){
  for(let i=0;i<73;i++){
  let ang=i*2.399,r=43*Math.sqrt((i+.77)/73)
  let x=cos(ang)*r,z=sin(ang)*r*.59+1
- let y=74-.0061*x*x-.25*z+rnd(-2.07,2.28)
+ let y=69.13-.0051*x*x-.204*z+rnd(-1.47,1.98)
  let start=V(x*.24,54+rnd(1,5),z*.344-3),m=V(x*.69,y-4.74,z*.633)
  let q=V(x,y,z)
  limb(b,[[...start,1.42],[...m,.83],[...q,.117]],7,8)
@@ -221,6 +266,7 @@ export function hero(b){
  }
  for(let i=0;i<29;i++){
  let a=i*2.4,r=rnd(36,55),k=sin(a)
+ if(k>.164)continue
  if(k>.68)r=rnd(38,50)
  else if(k>-.32)r=rnd(29,40)
  let w=rnd(3.6,6.7)
@@ -244,11 +290,17 @@ export function hero(b){
  else if(k%2===0)plume(b,p.add(V(0,.76,0)),m,m*.6,pick([0x5f842e,0x72913f,0x95aa42]),0)
  }
  }
+ // Keep the old rear leaders behind the new hollow. They fuse below the crown.
+ let wood=b.surf('bark').p
+ for(let i=0;i<wood.length;i+=3){
+ let x=wood[i],y=wood[i+1],z=wood[i+2]
+ if(z>5.4)wood[i+2]=mix(z,5.4+(z-5.4)*.074,ss(29,15,abs(x))*ss(-6,4,y)*ss(39,30,y))
+ }
  // The paired leaders continue above the visible crown.
  for(let s of [-1,1])limb(b,[[s*5,90,-8,11],[s*6,118,-12,10.82],[s*3,160,-19,12],[s*7,231,-11,12],[s*5,410,-20,10.5]],25,33,.21)
  srand(903)
  for(let i=0;i<29;i++){
- let a=i*2.399,h=rnd(84,136),r=rnd(20,49)
+ let a=i*2.399,h=rnd(108,151),r=rnd(20,49)
  let p=circle(r,a,h)
  limb(b,[[0,h-18,-10,3.51],[...circle(r*.56,a,h-6),2.34],[...p,.21]],10,11)
  for(let j=0;j<7;j++){
@@ -258,14 +310,14 @@ export function hero(b){
  }
  }
  for(let j=0;j<14;j++){
- let v=V(rnd(-28,28),rnd(67,76),rnd(13,26))
+ let v=V(rnd(-28,28),rnd(62.1,67.67),rnd(13,26))
  limb(b,[[0,55,0,1.54],[v.x*.72,v.y-6,v.z*.63,.95],[...v,.18]],8,9)
  for(let i=0;i<5;i++)plume(b,v.clone().add(circle(rnd(1,6),i*2.39,rnd(-1.93,3))),rnd(3.8,7.9),3.16,0x92aa41,1)
  }
  srand(701);crown(b)
  for(let s of [-1,1]){
  for(let j=0;j<41;j++){
- let x=s*rnd(18,48),z=rnd(4.19,19.6),h=57.2+.0048*x*x+rnd(-4.9,1.43)
+ let x=s*rnd(18,48),z=rnd(4.19,19.6),h=58.9+.00186*x*x+rnd(-3.2,1.27)
  let q=V(x,h,z),start=V(x*.57,54-.46*cos(x*.224),9)
  limb(b,[[...start,.674],[x*.866,h-.87,z-.71,.321],[...q,.076]],7,9,.23)
  for(let u=0;u<5;u++){
@@ -289,34 +341,5 @@ export function hero(b){
  }
  }
   branchTown(b,-1);branchTown(b,1)
- palace(b)
- // Pocket gardens on the broad root shoulders and at the footings.
- for(let s of [-1,1]){
- for(let j=0;j<19;j++){
- let x=s*rnd(9.8,22.1),z=rnd(21,44),h=24-.41*z-.42*abs(x)
- let p=V(x,h,z),r=rnd(1.5,3.5)
- if(abs(x)<12&&z>30)continue
- b.put('stone'+j%4,'rock',p.clone().add(V(0,-7,0)),[r*1.27,7.8,r*1.18],0x839345)
- sapling(b,p,rnd(2,6.4),pick([0x85a441,0x93b34a,0xaeb432]),0)
- for(let k=0;k<5;k++)plume(b,p.clone().add(circle(rnd(0,2.3),rnd(0,tau),rnd(-.33,.97))),rnd(1,2.28),1.93,0x74a132,0)
- }
- for(let i=0;i<14;i++){
- let v=V(s*rnd(4,19),rnd(1,5.3),rnd(48,55))
- let r=rnd(2,4.1)
- b.put('stone'+i%4,'rock',v.clone().add(V(0,-5.2,0)),[r,5.76,r],pick([0x699233,0x8aa439,0x8a904b]))
- plume(b,v,r,r*.67,0x6b8f34,1)
- if(i%4===0)sapling(b,v,3.74,0xa6c441,1)
- }
- for(let i=0;i<48;i++){
- let x=s*rnd(4,20),h=rnd(8.1,10),p=V(x,h,x*s>9?48.65:54.45)
- if(i%2===0)vine(b,p,rnd(1.8,5),.047,1)
- else plume(b,p,1.25,.79,0x628633,0)
- }
- for(let i=0;i<13;i++){
- let p=V(s*rnd(6,16),rnd(26,32),rnd(9.4,14))
- b.put('stone'+i%4,'rock',p.clone().add(V(0,-4,0)),[2.2,4.41,2.8],0x828243)
- plume(b,p,2.98,2,0x83a449,1)
- if(i%4===0)sapling(b,p,3.94,0xb6b938,1)
- }
- }
+ heart(b);cambium(b)
 }
