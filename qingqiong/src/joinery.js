@@ -1,3 +1,4 @@
+import {fireside} from './fireside.js'
 import {V,T,up,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,srand,ns,floor,ceil} from './mesh.js'
 import {lamp,crest} from './city.js'
 import {garden,creeper,vessel,banner,oldRoof} from './dwell.js'
@@ -155,7 +156,7 @@ export function facade(b,l,i){
 function eave(b,l,i){
  let R=i===3?9.862:l.over
  const [front,base,bow,rise,depth,fin,green]=[
- [53.18,3.356,1.276,2.761,7.919,.312,0x494237],
+ [53.18,3.356,1.276,2.433,7.919,.285,0x383530],
  [43.49,2.744,1.137,1.26,4.27,.381,0x534530],
  [39.71,2.313,1.029,2.1,6.42,.347,0x464434],
  [27.87,3.613,6.01,2.812,6.32,-.231,0x56644d]
@@ -163,9 +164,9 @@ function eave(b,l,i){
  const lower=i===0,high=i===3
  const at=(u,t=0)=>{
  let k=abs(u),f=k**3.76
- let peak=(i===0?.793*Math.exp(-k*k*48):i===1?.163*Math.exp(-k*k*7.6):i===2?.935*Math.exp(-k*k*6.91):1.48*Math.exp(-k*k*10.76))
+ let peak=(i===0?.793*Math.exp(-k*k*48):i===1?.163*Math.exp(-k*k*7.6):i===2?.935*Math.exp(-k*k*6.91):1.53*Math.exp(-k*k*9.81))
  let corner=fin*f**1.53
- let load=(i===0?.363:i===2?.938:.76)*Math.exp(-k*k*(i===0?9:6.53))*sin(t*PI*.77)*t**1.27
+ let load=(i===0?.178:i===2?.938:.76)*Math.exp(-k*k*(i===0?9:6.53))*sin(t*PI*.77)*t**1.27
  let y=l.y+base+peak*(1.-t*(i===0?.859:.45))+corner+rise*t**1.717+load+.036*cos(6.94*u+.77*t)-.085*sin(PI*k)
  let x=R*u*(1.-(i===0?.827*t**.84:i===2?.741*t:.247*t))
  let z=front-bow*(.67*k*k+.33*f)-depth*t+.143*(1.-k)*cos(4.52*t)
@@ -228,10 +229,10 @@ function eave(b,l,i){
  for(let k=0;k<=18;k++){
  let t=k/18,u=s*(.84-.76*t+j*.049)
  let v=at(u,t*.91)
- path.push([v.x,v.y-.038+j*.076,v.z+.047,.112+.041*cos(6.44*t+j)])
+ path.push([v.x,v.y-.038+j*(lower?.041:.076),v.z+.047,(lower?.076:.112)+.041*cos(6.44*t+j)])
  if(k%3===1&&j===0)garden(b,v,rnd(.421,.74),0)
  }
- rail(b,path,j===1?0x96724a:0x80502c,j===1?'bronze':'bark',7,26)
+ rail(b,path,j===1?(lower?0x675339:0x96724a):0x664529,j===1?'bronze':'bark',7,26)
  }
  let soffit=b.surf('panel')
  soffit.grid(24,3,(u,t)=>{
@@ -423,6 +424,19 @@ export function sideShrine(b,point,guard,flight){
  garden(b,v,rnd(.633,.91),rnd(1.2,3.84))
  }
  }
+ // An elbow landing carries the outside steps past the curved rim.
+ for(let j=0;j<13;j++){
+ let nx=11.364+.248*(j+.5),back=54.65-5.72*(.64*(nx/14.96)**2+.36*(nx/14.96)**4)-.183
+ let tip=52.484-.109*(nx-12.87)**2
+ panel(b,V(nx,6.767,(back+tip)*.5),.241,.173,tip-back,j%3?0x956b48:0x7e583c,'panel')
+ }
+ for(let a of [11.67,12.59,13.55,14.37]){
+ let foot=V(a-.57,4.54,47.772)
+ stick(b,foot,V(a,6.63,52.209),.127,0x6d462f)
+ stick(b,V(a,6.631,48.23),V(a,6.63,52.277),.127,0x7e502e)
+ }
+ guard(b,V(11.34,6.84,52.218),V(14.51,6.84,52.308),.857,1.179,0)
+ guard(b,V(14.51,6.84,52.308),V(14.51,6.84,49.25),.857,1.179,0)
  flight(b,V(13.414,6.84,51.04),V(13.414,10.54,45.113),1.404,false)
  guard(b,q(-2.817,.016,1.738),q(1.62,.016,1.942),.766,1.36,1)
  for(let s of sides){
@@ -452,6 +466,7 @@ export function sideShrine(b,point,guard,flight){
  panel(b,q(-1.012,.641,-2.74),1.21,.14,.773,red)
  for(let s of sides)for(let a of sides)panel(b,q(-1.012+s*.48,.328,-2.74+a*.29),.111,.628,.103,old)
  vessel(b,q(-.82,.719,-2.64),.421,.169,0x698d81)
+ fireside(b,q(0,0,-2.14),3.39,4.08,13)
  let tip=v=>q(-.41-v*.19,4.387+.39*v,1.323-v*4.7)
  const at=(u,v)=>q(-.41-.19*v+u*(u>0?2.812:1.59),2.028+2.343*(1.-abs(u))**3.12+.379*v+.148*u+.17*u**6,1.321-v*4.7-u*.341)
  for(let s of sides){

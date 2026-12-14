@@ -82,6 +82,54 @@ export function pilgrimPath(b,g){
  }
 }
 
+// Mushrooms grow from two buried fallen limbs, except for the solitary
+// dark caps that mark the edge of the shaded approach.
+function dewBanks(b,g){
+ srand(21098)
+ for(let [x,z,d,side] of [[-5.618,118.74,1.83,-1],[3.746,119.83,1.613,1]]){
+ let a=g(x+side*.362,z-1.47,.026),p=g(x,z,.36),v=g(x-side*.994,z+d,.082)
+ const body=sweep(b,[[...a,.113],[...p,.308],[...v,.137]],0x73533a,'bark',10,16,{ridge:.22,tile:1.15})
+ for(let j=0;j<89;j++){
+ let r=body[1+j%15],h=rnd(.064,.226),q=r.p.clone().add(V(rnd(-.21,.209),r.r*.817,rnd(-.11,.11)))
+ b.orb(q,[h,h*.594,h],tone(0x708a3b,rnd(.64,1.19)),rot(.13,2.391*j,.32),'ivy','stone'+j%4)
+ if(j%4===0)b.put('small','grass',q,[h,h*1.437,h],pick([0x94b336,0x758c32,0x788634]),rot(.153,1.891*j,.074))
+ if(j%3===1&&h<.121)fungus(b,q,h*rnd(.47,1.496),true)
+ }
+ for(let j=0;j<11;j++){
+ let r=body[8+j%6],p=r.p.clone().add(V(rnd(-.244,.218),.135,rnd(-.23,.18)))
+ const h=rnd(.217,.433)*(side===1?.66:1)
+ waxCap(b,p,h,h*rnd(.199,.289),1,j%2?0x74c8aa:0x4fe8bf)
+ }
+ }
+ for(let [x,z,h,r] of [[-5.054,117.989,1.36,.228],[-5.293,118.384,1.071,.209],[-5.128,118.262,1.239,.183],[-5.77,118.842,.935,.185],[-6.162,120.587,.871,.072],[-5.786,121.168,.921,.086],[-4.85,119.74,1.157,.127],[3.353,120.041,.743,.087],[3.203,120.584,.787,.078],[2.724,120.263,.598,.107]]){
+ let p=g(x,z,-.048)
+ waxCap(b,p,h,r,true,0x4edcb1)
+ }
+ const shades=[0x586272,0x45555d,0x68616a,0x516981,0x524e58,0x485760]
+ for(let [x,z,h,r] of [[-2.94,125.19,.464,.145],[-2.388,125.291,.414,.14],[-2.153,125.113,.297,.098],[-1.99,124.72,.281,.121],[-2.791,124.431,.342,.115],[2.726,124.678,.488,.124],[3.023,124.34,.351,.157],[3.195,124.523,.423,.136],[3.27,124.91,.372,.137],[3.812,125.171,.476,.263],[3.61,125.197,.372,.112],[-4.102,119.317,.631,.182],[-3.638,119.41,.377,.16]]){
+ let p=g(x,z,-.035)
+ waxCap(b,p,h,r,false,pick(shades))
+ for(let i=0;i<5;i++){
+ let d=rnd(.054,.246),s=rnd(.046,.168)
+ let q=g(x+d*cos(2.4*i),z+d*sin(2.4*i),-.01)
+ fungus(b,q,s,false)
+ }
+ }
+ // Fresh violet shoots and miniature leaves along the sunny seam.
+ for(let side of sides)for(let i=0;i<53;i++){
+ let x=side*rnd(1.612,4.422),z=rnd(115.71,124.933),p=g(x,z,-.023)
+ let c=pick([0x9564ce,0xb09cf2,0xdfcefc,0x8272da])
+ let h=rnd(.13,.308)
+ broad(b,p,h*1.23,1,5)
+ for(let j=0;j<4;j++)flowers(b,g(x+rnd(-.143,.143),z+rnd(-.116,.112),-.03),h*rnd(.87,1.37),c)
+ }
+ for(let [x,z,s] of [[3.869,125.741,.97],[4.11,125.982,1.127],[4.86,124.47,1.027],[5.112,124.49,1.121],[-4.18,125.976,.916],[-3.517,126.12,1.073]]){
+ let p=g(x,z,-.11)
+ broad(b,p,s,0,7)
+ fern(b,p,.751*s,6)
+ }
+}
+
 export function ledge(b,g){
  srand(73381)
  // A crinkled lip of broken mossy shale. A small bare shelf remains under
@@ -133,7 +181,7 @@ function waxCap(b,a,h,r,bright,shade){
  let a=j/34
  b.bar(p(a,.206,-.102),p(a+.003,.968,.117),r*.015,bright?0x94fffa:0xdac192,'solid','thread')
  }
- if(bright)b.glow(p(0,0,.41),r*3.2,0x55f8de,.96)
+ if(bright)b.glow(p(0,0,.41),r*3.5,0x5df5b6,1.16)
 }
 export function verge(b,g){
  srand(81917)
@@ -163,9 +211,10 @@ export function verge(b,g){
  else fern(b,root,k*1.36,7)
  }
  }
- for(let [x,z,h,k] of [[-3.2,114.41,.994,0],[-2.92,114.86,.624,0],[-4.36,117.22,1.066,0],[-4.94,119.28,.78,1],[2.021,114.31,.76,0],[2.49,116.47,.694,0],[3.5,115.34,.67,1],[2.84,118.393,.57,0],[1.793,112.64,.553,0],[-2.04,111.3,.697,0]]){
- waxCap(b,g(x,z,-.026),h,h*rnd(.394,.554),k,k?0x4bd9ce:0x8baca1)
+ for(let [x,z,h,k] of [[-3.39,114.41,.832,0],[-2.92,114.86,.563,0],[-4.36,117.22,.618,0],[-4.94,119.28,.68,1],[2.021,114.31,.546,0],[2.49,116.47,.497,0],[3.5,115.34,.501,1],[2.84,118.393,.393,0],[1.793,112.64,.553,0],[-2.04,111.3,.697,0]]){
+ waxCap(b,g(x,z,-.026),h,h*rnd(.364,.485),k,k?0x4bd9ce:0x8baca1)
  }
+ dewBanks(b,g)
 }
 
 // Two younger trees frame the glade. Fine stems are planted in humus
@@ -284,7 +333,7 @@ function listeningLog(b,g){
  let parent=g(s*3.812,127.754)
  for(let j=0;j<9;j++){
  let x=s*rnd(2.53,3.742),z=rnd(127.713,128.71),p=g(x,z,-.079)
- if(j<3)broad(b,p,rnd(.936,1.63),0,6)
+ if(j<3)broad(b,p,rnd(.936,1.63)*(s<0?.838:.952),0,6)
  else if(j%2===0)fern(b,p,rnd(.582,1.058),5)
  else broad(b,p,rnd(.293,.911),1,6)
  }

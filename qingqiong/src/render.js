@@ -1,4 +1,5 @@
 import {T,V,clamp,mix,ss,animal,heartwood,from64} from './mesh.js'
+import lampRooms from '../art/lamprooms.json'
 import {clusterTexture} from './leaf.js'
 const core=`
 uniform bool reflecting,regional;
@@ -199,7 +200,8 @@ float understorySky(vec3 pt){
  vis+=step(z,texture2D(nearShade,t.xy+vec2(n.y,-n.x)).r)+step(z,texture2D(nearShade,t.xy-vec2(n.y,-n.x)).r);
  return .25*vis;
 }
-uniform highp sampler3D u_lamps,u_rebound,u_court;
+uniform highp sampler3D u_lamps,u_rebound,u_court,u_lodges;
+uniform vec3 huts[4];
 uniform float pixel;
 float shadow(vec3 pt){
  vec3 l=(sunVP*vec4(pt,1.)).xyz*.5+.5;
@@ -221,6 +223,18 @@ vec3 perturb(vec3 N0, vec3 p, vec2 uv, vec3 map){
 }
 // World-space occlusion of the cut rooms and their rising passages.
 // Sheltered surfaces stay dry. Light falls off into the trunk at the lintel.
+// Local visibility for the three occupied cottages and the east root lodge.
+// Each atlas entry is paired with the diffuse return immediately to its right.
+float lodge(vec3 p,out vec3 uv){
+ uv=vec3(0.);
+ if(p.y<10.17||p.y>37.06||p.z<8.11||p.z>45.64||abs(p.x)<6.26)return 0.;
+ int j=p.x< -56.?1:p.x<0.?0:p.x>31.?2:3;
+ vec3 q=(p-huts[j]+vec3(4.8,.57,3.6))/vec3(9.6,4.5,7.2);
+ vec3 edge=abs(q-.5);
+ float weight=1.-smoothstep(.382,.49,max(max(edge.x,edge.z),edge.y));
+ uv=vec3(q.x*.5,q.y,(q.z+float(j))*.25);
+ return weight;
+}
 float insideWood(vec3 p){
  if(abs(p.x)>8.92||p.y>27.55||p.y<6.44||p.z<11.7||p.z>54.38)return 0.;
  vec3 l=p.y<10.44?vec3(50.64,5.68,6.84):p.y<15.49?vec3(40.53,4.48,12.21):p.y<20.1?vec3(36.78,4.5,15.81):vec3(24.79,8.06,23.76);
@@ -407,6 +421,7 @@ void main(){
  gloss=.23;
  #endif
  #endif
+ vec3 hutCoord;float hutWeight=lodge(wp,hutCoord);
  #ifdef TEX
  vec2 uv=st;
  #ifdef TIMBER
@@ -466,6 +481,8 @@ void main(){
  float damage=smoothstep(.446,.591,abrasion+orm.b*.19);
  float weather=smoothstep(.535,.703,abrasion+.109*upness+texture2D(detail,stainUV*2.1).g*.113);
  if(abs(wp.x)<8.31&&wp.z>12.12&&wp.z<51.1&&wp.y>6.67)weather*=.083;
+ weather*=1.-.982*hutWeight;
+ damage*=1.-.512*hutWeight;
  tex*=vec3(1.24,1.24,1.13);
  tex=mix(tex,mix(vec3(.411,.29,.204),vec3(.66,.521,.39),orm.r),damage*.42);
  tex=mix(tex,lichen*vec3(.715,.92,.624),weather*.864);
@@ -673,6 +690,27 @@ void main(){
  float outside=smoothstep(10.8,25.,distance(cameraPosition,wp))*(1.-moon*.67)*step(600.,slice);
  result=mix(result,roomLit*(1.-.881*outside),shelter);
  }
+ // Delicate lamps reflected from wood and lath. Preserve daylight in open bays.
+ if(hutWeight>.001){
+ vec3 texPoint=hutCoord+geom*vec3(.00573,.02444,.00382);
+ vec4 beam=texture(u_lodges,texPoint);
+ vec4 diffuseB=texture(u_lodges,texPoint+vec3(.5,0.,0.));
+ float energy=beam.a*beam.a*13.;
+ vec3 axisB=beam.rgb*2.-1.;
+ float flicker=.98+.041*sin(5.4*clockT+wp.z*.74)+.016*cos(clockT*8.3+wp.x);
+ float visibility=clamp(.27*(1.-length(axisB))+.922*max(.0,dot(n,axisB)),0.,1.);
+ float warmth=energy*visibility*flicker;
+ float contact=.37+.63*smoothstep(.052,.861,diffuseB.g);
+ float ambient=diffuseB.r*diffuseB.r*1.37;
+ float day=diffuseB.b*diffuseB.b*(1.-moon)*(.527-.37*cloudCover);
+ vec3 specDir=normalize(eye+normalize(axisB+vec3(.001)));
+ float sheen=pow(max(dot(n,specDir),.0),mix(132.,11.,rough))*gloss;
+ vec3 lamplight=vec3(1.06,.627,.329)*warmth+vec3(1.,.524,.276)*ambient+vec3(.674,.884,1.05)*day;
+ vec3 living=result*contact+col*lamplight*ao*contact;
+ living+=vec3(1.23,.716,.364)*sheen*min(energy,1.95)*(.61+.47*metal);
+ float distanceView=1.-.832*smoothstep(13.,54.,length(cameraPosition-wp))*(1.-.433*moon);
+ result=mix(result,living,hutWeight*distanceView);
+ }
  float brush=irradiance.g*irradiance.g*3.79;
  result+=col*vec3(1.201,.597,.243)*(.126+.297*moon)*min(1.37,brush)*yard*(.97+.032*sin(clockT*3.293+wp.x*3.62+wp.y));
  // Warm bounce below the curved arcades and the shaded red eave.
@@ -709,13 +747,43 @@ void main(){
  // Secondary canopy filter, warm skylight on the south-facing overstory
  float corridor=1.-smoothstep(5.,16.,abs(wp.x));
  float face=smoothstep(100.,121.,wp.z)*(1.-smoothstep(1.5,7.,wp.y))*(1.-smoothstep(126.,152.,wp.z))*(1.-smoothstep(18.,33.,abs(wp.x)));
- result*=1.-face*(.21+.43*(1.-corridor));
+ result*=1.-face*(.218+.456*(1.-corridor));
+ // Pools cast from three gaps in the overstory. Work perpendicular to
+ // the sun to keep the light on the same geometry as the viewer moves.
+ if((wp.z>5.&&wp.z<69.&&abs(wp.x)<71.&&wp.y<59.)&&shelter<.998){
+ vec2 groundSun=wp.xz-sun.xz*wp.y/sun.y;
+ vec2 west=groundSun-vec2(8.33,6.72);
+ vec2 east=groundSun-vec2(69.419,-6.04);
+ vec2 center=groundSun-vec2(2.56,39.14);
+ float gapA=exp(-dot(west*vec2(.19,.14),west*vec2(.19,.14)));
+ float gapB=exp(-dot(east*vec2(.154,.118),east*vec2(.154,.118)));
+ float gapC=exp(-dot(center*vec2(.085,.16),center*vec2(.085,.16)));
+ float rad=.91*gapA+1.29*gapB+.65*gapC;
+ float leafMask=texture2D(detail,groundSun*.193+.18).g;
+ float shafts=rad*(.083+1.158*smoothstep(.294,.461,leafMask))*(.38+1.262*gaps);
+ float trans=.244+.781*diff;
+ #ifdef LEAF
+ trans=.214+.67*abs(nd);
+ #endif
+ float spill=(1.-moon)*(1.-cloudCover*.95)*(1.-shelter)*(1.-.644*yard*(1.-irradiance.r));
+ result+=col*vec3(1.759,1.584,1.171)*shafts*trans*spill;
+ }
+ #ifdef SILK
+ float street=smoothstep(28.,34.,wp.y)*(1.-smoothstep(45.,49.,wp.y));
+ result+=col*(.516+.69*gaps)*street*(1.-moon)*(1.-cloudCover*.69);
+ #endif
+ #if defined(BRONZE) || defined(TIMBER) || defined(PANEL)
+ if(wp.z>25.&&wp.z<29.5&&abs(wp.x)<4.3&&wp.y>24.1&&wp.y<28.61){
+ float nimbus=1.-smoothstep(1.29,3.721,length((wp-vec3(0.,25.97,28.31))*vec3(.61,.82,2.06)));
+ result+=col*vec3(.131,.027,.018)*nimbus*(1.-moon*.68);
+ }
+ #endif
  #if defined(LEAF)
  if(edge>0.){
  float underleaf=1.-smoothstep(.66,3.121,length((wp-vec3(-7.7,4.04,119.))*.92));
  float bough=1.-smoothstep(.5,2.78,length(wp-vec3(8.51,6.3,119.)));
  float rim=max(.19,abs(dot(n,sun)))*(.25+.62*open+.61*gaps);
- float S=1.54*underleaf+2.33*bough;
+ float S=1.19*underleaf+3.52*bough;
  result+=col*vec3(1.06,.986,.532)*rim*S*(1.-moon)*(1.-cloudCover*.93);
  }
  #endif
@@ -755,13 +823,18 @@ void main(){
  // profile is in world space and follows the dipping branch tips.
  float rimHeight=wp.y+.35*(wp.z-13.)+.0047*wp.x*wp.x-.06*wp.x;
  float crownLayer=smoothstep(60.63,69.22,rimHeight)*(1.-smoothstep(72.58,82.46,wp.y));
- float leafSun=1.-smoothstep(-13.51,44.41,wp.x);
+ float leafSun=1.-smoothstep(-14.51,31.71,wp.x);
  float twinkle=smoothstep(.373,.684,a.g)*smoothstep(.29,.715,st.y)*(.73+gaps*.483);
  float overstory=high*(1.-moon)*(1.-.82*frost)*(1.-.83*cloudCover);
- result*=1.-.38*overstory*(1.-.72*crownLayer);
- result+=col*vec3(1.09,1.,.691)*overstory*(.046+.156*gaps+.345*twinkle+(1.37+2.32*twinkle)*(.225+leafSun)*crownLayer*(.38+gaps))*(.57+.56*nl);
+ result*=1.-.57*overstory*(1.-.581*crownLayer);
+ float canopyMargin=1.-smoothstep(57.,62.,wp.y+wp.z*.28-.021*wp.x);
+ result*=1.-.24*overstory*(1.-leafSun)*canopyMargin;
+ result+=col*vec3(1.09,1.,.691)*overstory*(.028+.093*gaps+.219*twinkle+(1.73+2.37*twinkle)*(.138+leafSun)*crownLayer*(.35+gaps))*(.57+.56*nl);
  result+=vec3(.554,.594,.381)*overstory*leafSun*crownLayer*twinkle;
- if(wp.z>103.&&wp.z<142.&&abs(wp.x)<30.)result*=.731;
+ if(wp.z>103.&&wp.z<142.&&abs(wp.x)<30.)result*=.716;
+ float crownWest=smoothstep(42.,49.,wp.y)*(1.-smoothstep(62.,67.,wp.y))*(1.-smoothstep(34.,52.,abs(wp.x)))*smoothstep(6.,19.,wp.z);
+ result*=mix(vec3(1.),vec3(.77,.843,.694),crownWest*overstory);
+ 
  float gold=(1.-smoothstep(3.1,6.21,length((wp-vec3(-20.5,8.4,62.1))*vec3(1.1,.77,1.))))*(1.-moon)*(1.-cloudCover)*(1.-frost);
  result+=col*vec3(1.63,1.43,.956)*gold*(.73+.44*nl);
  float highSky=smoothstep(82.,96.,wp.y)*exp(-abs(wp.z)*.031);
@@ -771,7 +844,14 @@ void main(){
 
  #endif
  #ifdef BARK
- result*=1.-.24*face;
+ result*=1.-.29*face;
+ float backwood=smoothstep(49.,71.,wp.y)*(1.-smoothstep(115.,146.,wp.y))*(1.-smoothstep(9.,43.,wp.z));
+ result*=mix(vec3(1.),vec3(.353,.443,.411),backwood*(1.-moon));
+ float mother=(1.-smoothstep(12.,18.,abs(wp.x)))*smoothstep(18.,35.,wp.y)*(1.-smoothstep(55.,62.,wp.y));
+ result*=mix(vec3(1.),vec3(.692,.71,.709),mother*(1.-moon));
+ float eastEaves=smoothstep(2.,13.,wp.x)*(1.-smoothstep(19.,34.,wp.x))*smoothstep(16.,24.,wp.z)*(1.-smoothstep(44.,52.,wp.z));
+ result*=mix(vec3(1.),vec3(.592,.657,.738),eastEaves*(1.-moon));
+ 
  float hardBank=(1.-smoothstep(1.58,4.91,abs(wp.y+4.63)))*(1.-smoothstep(25.,37.,length(wp.xz-vec2(-49.,27.))));
  result*=1.-.31*hardBank;
  #ifdef HEART
@@ -782,15 +862,19 @@ void main(){
  // Copper-coloured bounce under the sunlit crown and the pendant row.
  float upperArms=smoothstep(34.51,48.61,wp.y)*(1.-smoothstep(54.,62.43,wp.y))*(1.-smoothstep(29.,46.,abs(wp.x)))*smoothstep(5.741,16.14,wp.z)*(1.-smoothstep(26.8,36.5,wp.z));
  float underLeaf=(.24+.67*nl+.236*diff)*(.27+.85*gaps);
- result+=vec3(1.32,.752,.463)*col*upperArms*underLeaf*(.53+.19*moon)*(1.-cloudCover*.704);
- result+=col*vec3(1.29,1.57,1.71)*twistBark*(1.-shelter)*(.072+2.106*open)*(.396+.714*diff)*(1.-moon)*(1.-cloudCover);
+ result+=vec3(1.32,.752,.463)*col*upperArms*underLeaf*(.422+.274*moon)*(1.-cloudCover*.704);
+ result+=col*vec3(1.29,1.57,1.71)*twistBark*(1.-shelter)*(.043+3.616*open*open)*(.291+.89*diff)*(1.-moon)*(1.-cloudCover);
  #endif
  // Absorption in the sheltered porch and the blue light below a living bough.
  float arcades=(1.-smoothstep(20.,29.,abs(wp.x)))*(1.-smoothstep(3.,7.,abs(wp.y-22.7)))*smoothstep(15.,21.,wp.z)*(1.-smoothstep(34.,41.,wp.z));
  float undercut=(1.-smoothstep(.41,1.35,abs(wp.y-22.39)))*(1.-smoothstep(25.1,30.,wp.z));
  result*=1.-arcades*undercut*.423*(1.-shelter);
  float fringe=smoothstep(15.,28.,abs(wp.x))*(1.-smoothstep(70.,83.,abs(wp.x)))*smoothstep(12.,20.,wp.y)*(1.-smoothstep(34.,45.,wp.y))*(1.-smoothstep(13.,28.,abs(wp.z-12.)));
- result*=mix(vec3(1.),vec3(.478,.539,.591),fringe*(1.-moon));
+ result*=mix(vec3(1.),vec3(.564,.583,.627),fringe*(1.-moon));
+ #if defined(TIMBER) || defined(SOLID)
+ float straw=1.-smoothstep(2.91,5.26,length((wp-vec3(-50.612,46.86,12.61))*vec3(.85,1.38,1.16)));
+ result+=col*vec3(1.921,1.442,.658)*straw*(.283+.984*nl)*(1.-moon)*(1.-cloudCover);
+ #endif
  // Warm practical lighting in the lantern bazaar. Pool the light from rows of stalls.
  if(wp.x>675.&&wp.x<745.&&wp.z>-518.&&wp.z<-404.){
  vec3 p=wp-vec3(710.,87.,-478.);
@@ -948,7 +1032,7 @@ void main(){
  float distanceEye=length(world-cameraPosition);
  float noise=rand(gl_FragCoord.xy);
  vec3 x=texture2D(colors,v).rgb;
- float nearBlur=smoothstep(117.38,129.51,cameraPosition.z)*(1.-smoothstep(132.,143.,cameraPosition.z))*(1.-smoothstep(4.1,8.1,cameraPosition.y))*(1.-smoothstep(7.,21.,abs(cameraPosition.x)));
+ float nearBlur=smoothstep(.054,.143,nearZ)*smoothstep(117.38,129.51,cameraPosition.z)*(1.-smoothstep(132.,143.,cameraPosition.z))*(1.-smoothstep(4.1,8.1,cameraPosition.y))*(1.-smoothstep(7.,21.,abs(cameraPosition.x)));
  float focal=meters(texture2D(depth,vec2(.5)).x);
  float aperture=nearBlur*(1.-smoothstep(2.08,9.88,d))*smoothstep(4.2,13.2,focal-d);
  if(aperture>.011&&orbitSpan<1.){
@@ -994,26 +1078,26 @@ void main(){
  float wing=smoothstep(29.,68.,abs(fogAxis.x));
  float valleyDepth=1.-smoothstep(19.,48.,fogAxis.y);
  float channel=smoothstep(56.,137.,distanceEye)*hollow*early;
- float vapor=channel*(.283*wing*(.77+.53*valleyDepth)+.064*valleyDepth);
+ float vapor=channel*(.239*wing*(.78+.693*valleyDepth)+.048*valleyDepth);
  float veilSky=smoothstep(124.,174.,distanceEye)*wing;
  mist=mix(mist,mix(vec3(.188,.344,.427),vec3(.308,.507,.569),veilSky),wing*early*hollow*.866);
  air+=vapor*(1.-air);
- float floorFog=haze*exp(-abs(world.y+.87)*.118)*smoothstep(16.,78.,distanceEye);
+ float floorFog=haze*exp(-abs(world.y+.87)*.138)*smoothstep(16.,78.,distanceEye);
  // Sunlit vapour collecting in the small hollow behind the approach,
  // and the bright column of air through the break to the west.
  vec3 W=cameraPosition+dir*clamp(dot(vec3(-1.27,1.27,73.51)-cameraPosition,dir),0.,distanceEye);
  vec2 hollowXZ=(W.xz-vec2(-1.27,73.51))*vec2(.052,.058);
  float footGlow=exp(-dot(hollowXZ,hollowXZ)-abs(W.y+.71)*.227);
  footGlow*=smoothstep(8.,51.,distanceEye)*early*hollow;
- mist=mix(mist,vec3(1.,.873,.623),min(.938,footGlow*1.14));
+ mist=mix(mist,vec3(.998,.909,.773),min(.926,footGlow*1.02));
  x=mix(x,mist,min(.999,air+(floorFog+.251*footGlow)*(1.-air)));
  vec3 L=vec3(-19.,36.,-10.)-cameraPosition;
  float distL=clamp(dot(L,dir),0.,distanceEye);
  vec3 hor=(dir*distL-L)*vec3(.037,.054,.035);
  float liftAir=exp(-dot(hor,hor))*smoothstep(39.,124.,distL)*early*hollow;
  liftAir*=.138+.849*smoothstep(-8.,22.,distanceEye-dot(L,dir));
- x+=vec3(.63,.887,1.176)*liftAir*.441;
- x+=vec3(.158,.137,.088)*footGlow;
+ x+=vec3(.63,.887,1.176)*liftAir*.549;
+ x+=vec3(.126,.121,.086)*footGlow;
  vec3 east=vec3(34.88,31.77,-26.)-cameraPosition;
  float de=clamp(dot(east,dir),0.,distanceEye);
  vec3 eastHit=(dir*de-east)*vec3(.034,.041,.037);
@@ -1234,10 +1318,11 @@ export async function createRenderer(canvas,world){
  const loader=new T.TextureLoader()
  await Promise.all(Object.entries(window.dataPack).map(async ([k,d])=>{
  if(k==='heartwood')return heartwood(d)
- if(k==='light'||k==='bounce'||k==='sky'){
+ if(k==='light'||k==='bounce'||k==='sky'||k==='passage'||k==='lodges'){
  const input=from64(d)
  const out=await new Response(new Blob([input]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- const sky=k==='sky',size=sky?[320,176,192]:[100,128,248]
+ if(k==='passage'){lib.passage=new Uint32Array(out);return}
+ const sky=k==='sky',size=sky?[320,176,192]:k==='lodges'?[128,30,192]:[100,128,248]
  if(out.byteLength!==size[0]*size[1]*size[2]*(sky?2:4))throw new Error('Damaged irradiance field')
  const tex=new T.Data3DTexture(new Uint8Array(out),...size)
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.format=sky?T.RGFormat:T.RGBAFormat
@@ -1251,7 +1336,7 @@ export async function createRenderer(canvas,world){
  delete window.dataPack
  lib.leaves=clusterTexture(false);lib.spray=clusterTexture(true)
  const u={rainDepth:entry(null),windDistance:entry(0),nearShade:entry(null),nearPixel:entry(1/nearSize),nearVP:entry(new T.Matrix4()),reflecting:entry(false),spring:entry(0),dusk:entry(0),regional:entry(world),datum:entry(-4.63),clipSide:entry(1),rings:entry(Array.from({length:6},()=>new T.Vector4(0,0,-5,1))),impulse:entry(new T.Vector4(0,0,-3,1)),cloudCover:entry(0),wet:entry(0),orbitSpan:entry(0),slice:entry(20000),clockT:entry(0),rain:entry(0),autumn:entry(0),frost:entry(0),wind:entry(1),veil:entry(0),lightning:entry(0),mossMap:entry(lib.ivy),
- u_lamps:entry(lib.light),u_rebound:entry(lib.bounce),u_court:entry(lib.sky),porches:entry(Array.from({length:11},()=>V(1000,-1000,0))),moon:entry(0),sunVP:entry(new T.Matrix4()),sun:entry(V(-.68,1,.49).normalize()),shade:entry(null),pixel:entry(1/shadows),bake:entry(false),height:entry(500),detail:entry(lib.rock)}
+ u_lamps:entry(lib.light),u_rebound:entry(lib.bounce),u_court:entry(lib.sky),u_lodges:entry(lib.lodges),huts:entry(lampRooms.map(q=>V(...q))),porches:entry(Array.from({length:11},()=>V(1000,-1000,0))),moon:entry(0),sunVP:entry(new T.Matrix4()),sun:entry(V(-.68,1,.49).normalize()),shade:entry(null),pixel:entry(1/shadows),bake:entry(false),height:entry(500),detail:entry(lib.rock)}
  function material(k){
  if(mats[k])return mats[k]
  let defines={},common={uniforms:u,vertexColors:true}
@@ -1418,5 +1503,5 @@ export async function createRenderer(canvas,world){
  renderer.setRenderTarget(null)
  await Promise.all(jobs)
  }
- return {renderer,scene,camera,material,precompile,bake,resize,draw,pu,u,mobile,shadowCenter,hdr,pick}
+ return {renderer,scene,camera,material,precompile,bake,resize,draw,pu,u,mobile,shadowCenter,hdr,pick,passage:lib.passage}
 }

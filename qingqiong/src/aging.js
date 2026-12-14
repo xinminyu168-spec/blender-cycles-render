@@ -24,8 +24,9 @@ export function cambium(b){
  for(let k=0;k<9;k++){
  let t=k/8,a=k*2.4+s
  let path=[
- [s*(5.49+t*8.67),28.73+2.22*t,21.24-5.23*t,.93+t*.69],
- [s*(3.882+t*8.63+.616*sin(a)),34.24,18.4-t*4.17,1.36+t*.42],
+ [s*(5.37+t*5.16),27.87+1.84*t,16.53-8.141*t,.74+t*.34],
+ [s*(5.49+t*7.89),28.87+2.22*t,20.14-6.49*t,.93+t*.463],
+ [s*(3.882+t*8.63+.616*sin(a)),34.24,18.4-t*4.88,1.36+t*.32],
  [s*(1.998+t*8.41+.613*cos(a)),39.44,14.8-t*4.56,1.326+t*.601],
  [s*(.35+t*9.521+.61*cos(a*.765)),44.41,12.84-t*5.322,1.83],
  [s*(1.987+t*10.79+.59*sin(a)),49.33+2*t,10.67-5.6*t,2.181],
@@ -80,7 +81,7 @@ export function cambium(b){
  let path=[]
  for(let k=0;k<=19;k++){
  let t=k/19,f=t*t
- let x=s*(.027+10.97*t),y=23.34-.45*sin(t*7.8+.65*j)-.138*j+.22*cos(9.47*t+j)
+ let x=s*(.027+10.97*t),y=23.14-.346*sin(t*7.8+.65*j)-.086*j+.13*cos(9.47*t+j)
  let z=28.38-4.448*f-.094*j-.143*sin(11.42*t+.468*j)
  path.push([x,y,z,.109+.041*sin(j*3.718+t*12)])
  }
@@ -181,7 +182,7 @@ export function outbuildings(b,s,rings,houses){
  oldRoof(b,to(p,0,2.29,0),5.47,4.687,1.91,west?1:2,west?0x647469:0x54644e)
  if(west){
  // A sun-bleached woven canopy, clamped above the steep outer fork.
- let A=ring(50.73),base=V(-50.9,45.963,11.89),ridge=to(base,0,2.912,0)
+ let A=ring(50.73),base=V(-50.612,45.673,12.611),ridge=to(base,0,2.912,0)
  for(let j=0;j<9;j++){
  let p=base.clone().add(circle(3.17,j*tau/9,-.273))
  let foot=to(A.p,rnd(-1,1),-.13,rnd(-1,1))

@@ -2,6 +2,8 @@
 // bark, with a small sheltered area and continuous paths into the tree.
 import {V,T,shapes,up,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,srand,ns,floor,ceil} from './mesh.js'
 import {lamp,crest,furnish} from './city.js'
+import {roofGarden} from './arbors.js'
+import {covenant} from './antler.js'
 import {garden,creeper,vessel,banner} from './dwell.js'
 import {plume,sapling,fern,flowers,broad} from './leaf.js'
 import plan from '../art/chambers.json'
@@ -131,7 +133,7 @@ function porch(b,l,i){
  }
  }
  if(last){
- let clear=i===0&&s>0&&j>=bays-1||i===3&&j===bays
+ let clear=i===0&&s>0&&j>=bays-2||i===3&&j===bays
  if(!clear){
  let height=i===3?.679:i===0&&j<=2?.514:.772
  let a=add(last,0,0,-.145),q=add(p,0,0,-.145)
@@ -270,7 +272,7 @@ function roots(b,point){
  for(let [x,y,h] of [[-13,13.05,6.63],[-18.62,11.37,7.48],[-11.7,17.01,4.29],[-6.62,15.14,4.17],[6.05,15.11,3.32],[16.62,8.65,4.98],[5.89,27.76,2.14],[-4.51,3.06,3.91],[6.16,2.49,3.65],[-25.5,7.23,6.8],[19.82,5.38,4.26]]){
  let a=point(x,y)
  if(a.z<3)continue
- b.orb(a,[2.26,.726,1.51],0x86a34d,rot(0,0,rnd(-.18,.21)),'ivy','stone2')
+ b.orb(a,[2.199,.58,1.35],0x6a6d3b,rot(0,0,rnd(-.18,.21)),'ivy','stone2')
  sapling(b,add(a,0,-.26,.45),h,pick([0xa4bf54,0x94ae43,0x678e37]),1)
  garden(b,add(a,0,.38,1.17),1.72,3.61)
  }
@@ -291,6 +293,8 @@ export function heart(b){
  canopies(b,levels,point);sideShrine(b,point,guard,flight)
  for(let [i,l] of levels.entries())quarters(b,l,i)
  scions(b,point)
+ covenant(b)
+ roofGarden(b,point)
 }
 // Roundheaded post with a polished spot where hands touch the rail.
 function finial(b,p,r,tall=false){

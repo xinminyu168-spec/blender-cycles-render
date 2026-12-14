@@ -1,6 +1,7 @@
 // Joinery, woven branch baskets and lived-in galleries of the two residential boughs.
 // One metre is one world unit. Occupied floor-to-floor height is always storey.
 import {V,T,up,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,srand,ns,hash,align,floor} from './mesh.js'
+import {fireside} from './fireside.js'
 import {plume,broad,fern,flowers} from './leaf.js'
 import {lamp,storey} from './city.js'
 const lr=[-1,1]
@@ -211,7 +212,10 @@ function bearing(b,p,w,d,R,t,suspension){
  if(z>0&&rnd()<.73)creeper(b,A,min(rnd(2.2,5.63),.74*A.distanceTo(F)),1.22,pick(moss))
  }
 }
-function basket(b,p,w,d,style,gate,reverse=false){
+export function ladderX(id){
+ return id===1?-1.874:id===7?.421:id===3?-.347:null
+}
+function basket(b,p,w,d,style,gate,reverse=false,hatch=null){
  // Exposed cantilever ribs and a curved woven belly below the planked floor.
  let half=w/2,deep=d/2
  const at=(x,y,z)=>pos(p,x,y,z)
@@ -270,13 +274,36 @@ function basket(b,p,w,d,style,gate,reverse=false){
  for(let i=0;i<=k;i++){
  let p0=at(mix(-x,x,i/k),0,z*s)
  if((s>0?gate:reverse)&&abs(p0.x-p.x)<.878)continue
+ if(s<0&&hatch!=null&&abs(p0.x-p.x-hatch)<.573)continue
  bar(b,p0,pos(p0,0,1.045,0),.064,0xa47749)
  wrap(b,pos(p0,0,.83,0),up,.078,.138,0xd6b87d,3)
  if(i===0||i===k)iron(b,pos(p0,0,1.01,0),pos(p0,0,1.13,0),.085,0xb79049)
  }
  for(let h of [.118,.44,.93]){
  let a=at(-x,h,z*s),d=at(x,h,z*s)
- if(s>0?gate:reverse){
+ if(s<0&&hatch!=null){
+ const lo=hatch-.446,hi=hatch+.446
+ const span=(a,x)=>{
+ if(x-a<.071)return
+ let A=at(a,h,-z),B=at(x,h,-z)
+ if(h===.44)cable(b,A,B,.029,.046,0x73533b,6)
+ else bar(b,A,B,.06,0x825937)
+ }
+ span(-x,lo)
+ if(reverse){span(hi,-.89);span(.89,x)}
+ else span(hi,x)
+ if(h===.118){
+ for(let t of reverse?[lo,hi,-.89,.89]:[lo,hi]){
+ let u=at(t,0,-z)
+ bar(b,u,at(t,1.102,-z),.065,0x9b633d)
+ wrap(b,at(t,.851,-z),up,.078,.164,0xbd905f,3)
+ }
+ // Chain across the top of the ladder. A pin on the port side opens it.
+ cable(b,at(lo,.89,-z),at(hi,.89,-z),.023,.205,0xa88958,10)
+ iron(b,at(lo,.859,-z),at(lo,.947,-z),.085)
+ }
+ }
+ else if(s>0?gate:reverse){
  for(let sign of lr){
  let v=at(.89*sign,h,z*s),end=at(sign*x,h,z*s)
  if(h===.118)bar(b,at(.89*sign,0,z*s),at(.89*sign,1.04,z*s),.071)
@@ -293,7 +320,7 @@ function basket(b,p,w,d,style,gate,reverse=false){
  garden(b,a,rnd(.51,1.13),rnd(1.51,4.66))
  for(let j=0;j<4;j++){
  let q=at(rnd(-.76,.76)*x,-.042,s*(z+.09))
- if(s>0&&gate&&abs(q.x-p.x)<1.06||s<0&&reverse&&abs(q.x-p.x)<1.06)continue
+ if(s>0&&gate&&abs(q.x-p.x)<1.06||s<0&&reverse&&abs(q.x-p.x)<1.06||s<0&&hatch!=null&&abs(q.x-p.x-hatch)<.92)continue
  if(j<2)garden(b,q,rnd(.58,.83),rnd(.87,2.89))
  else creeper(b,q,rnd(1.56,3.38),.71,0x5b7826)
  }
@@ -382,7 +409,10 @@ function cloth(b,a,d,c,h=.76,width=1){
  let q=a.clone().lerp(d,u)
  let fold=sin(u*18.85+t*.9)+.46*cos(u*34.-t*.6)
  q.y-=h*t+.06*sin(PI*u)+.055*abs(cos(3*PI*u))*t
- q.z+=fold*.032*width+t*t*(.12+.06*sin(u*4))
+ let billow=fold*.032*width+t*t*(.12+.06*sin(u*4))
+ let l=max(.001,Math.hypot(d.x-a.x,d.z-a.z))
+ q.z+=billow*abs(d.x-a.x)/l
+ q.x-=billow*(d.z-a.z)/l
  g.add(q,tone(t>.77&&t<.9?0xe3be83:c,.81+.15*fold),u,t)
  })
 }
@@ -392,13 +422,14 @@ export function banner(b,a,d,sag,n=12){
  let t=i/n,v=a.clone().lerp(d,t).addScaledVector(up,-sag*4*t*(1-t))
  rope(b,q,v,.016)
  if(i%7!==0){
- let m=q.clone().lerp(v,.11),end=q.clone().lerp(v,rnd(.57,.97))
- cloth(b,m,end,pick(fabrics),rnd(.42,1.18),rnd(.65,1.07))
+ const large=n>32
+ let m=q.clone().lerp(v,.11),end=q.clone().lerp(v,rnd(large?.297:.57,large?.561:.97))
+ cloth(b,m,end,pick(large?[0xbd2d24,0xda4946,0xc64d83,0x98a753,0xd6a050,0xd9902b,0x9c3051,0xdad9b4,0x5652a8]:fabrics),rnd(large?.65:.42,large?1.49:1.18),rnd(.65,1.07))
  }
  q=v
  }
 }
-function face(b,p,w,d,style,second){
+function face(b,p,w,d,style,second,local=null){
  let height=storey
  const wall=pick([0x97452d,0x985c43,0xb38e6a,0x894227,0x8d5336,0x795742,0x70412a])
  const n=(w>4.75?5:3),g=w/n
@@ -421,7 +452,7 @@ function face(b,p,w,d,style,second){
  strut(b,at(s*(w/2+.16),.74,0),at(s*(w/2+.16),2.35,j*(d/2)),.113,0x72361f)
  }
  let z=s*d/2
- for(let k of [.124,2.38,2.76])beam(b,at(0,k,z),w+.45,k<1?.22:.18,.224,0x9a5d3c)
+ for(let k of [.078,2.38,2.76])beam(b,at(0,k,z),w+.45,k<1?.22:.18,.224,0x9a5d3c)
  for(let j=0;j<=n;j++){
  let x=j*g-w/2
  let q=at(x,0,z+.16*s)
@@ -439,8 +470,8 @@ function face(b,p,w,d,style,second){
  let dx=min(.52,g*.49)
  for(let side of lr){
  let q=at(center+side*(dx-.029),1.187,z+.03)
- let angle=side*-1.17
- let mid=pos(q,-side*.47*dx*cos(angle),0,-.47*dx*sin(1.17))
+ let angle=side*-1.317
+ let mid=pos(q,-side*.47*dx*cos(angle),0,-.47*dx*sin(1.317))
  beam(b,mid,.966*dx,2.219,.09,0xb3713a,angle)
  for(let y of [-.79,.63]){
  beam(b,pos(mid,0,y,0),dx,.088,.117,0x7a4a29,angle)
@@ -474,25 +505,43 @@ function face(b,p,w,d,style,second){
  if(style===1||second){
  beam(b,at(0,2.882,z+s*.637),w+.78,.146,.181,0xad633d)
  for(let i=-1;i<=1;i++){
- if(!second&&i===0&&s===1)continue
+ if(!second&&i===0&&(s===1||style===1))continue
  let dx=i*(w*.46)
  let q=at(dx,.084,z+s*.646)
  bar(b,q,pos(q,0,2.88,0),.085,0x883b24)
  }
  }
  }
- let center=at(0,2.093,.16)
+ let center=local!==null?at(.18,2.356,-d*.186):at(0,2.093,.16)
  rope(b,center,pos(center,0,.77,0),.019)
  lamp(b,center,.56)
  // Shallow interior with a lit worktable, benches, rear cupboards and small vessels.
- beam(b,at(.18,.72,-d*.186),min(1.67,w*.55),.112,.62,0xbf8541)
+ const tableW=min(1.67,w*.55),zT=-d*.186
+ beam(b,at(.18,.72,zT),tableW,.112,.62,0xaf7740)
  for(let k of lr){
- bar(b,at(.18+k*w*.171,0,-d*.186),at(.18+k*w*.171,.71,-d*.186),.056)
- let seat=at(k*w*.293,.31,-.12)
- beam(b,seat,.42,.083,.47)
- for(let t of lr)bar(b,pos(seat,0,.02,.14*t),pos(seat,0,-.29,.14*t),.06)
+ let leg=.18+k*(tableW*.5-.091)
+ for(let s of lr){
+ let support=at(leg,.377,zT+s*.227)
+ beam(b,support,.084,.637,.084,0x8e542e)
+ if(local!==null){
+ for(let h of [-.241,-.189,.109,.191])b.box(pos(support,0,h,0),[.095,.016,.095],0xba8249,undefined,'bronze')
+ bar(b,pos(support,0,.005,0),pos(support,-k*.304,.292,0),.031,0x8d5126)
+ }
+ }
+ beam(b,at(leg,.586,zT),.07,.112,.533,0x744125)
+ beam(b,at(.18,.629,zT+.232*k),tableW-.139,.089,.058,0x72431b)
+ if(local!==null){
+ beam(b,at(.18,.701,zT+.313*k),tableW-.014,.021,.008,0x83442c)
+ beam(b,at(.18,.137,zT+.232*k),tableW-.132,.041,.045,0x774326)
+ }
+ let seat=at(.18+k*(tableW*.5+.297),.375,zT+.094*k)
+ beam(b,seat,.418,.074,.477,0xb27641)
+ for(let t of lr)for(let u of lr)bar(b,pos(seat,.137*u,0,.167*t),pos(seat,.157*u,-.314,.19*t),.038,0x945c34)
+ if(local!==null)for(let t of lr)beam(b,pos(seat,0,-.164,.171*t),.312,.041,.033,0x6c3625)
+ if(local===null){
  let q=at(k*.35,.85,-d*.164)
  b.orb(q,[.115,.079,.115],0x648688,undefined,'bronze','ball')
+ }
  }
  let cupboard=at(w*.217,.56,-d*.5+.29)
  beam(b,cupboard,w*.39,1.12,.48,0xa66e3a)
@@ -501,6 +550,7 @@ function face(b,p,w,d,style,second){
  beam(b,q,w*.36,.211,.066,0xc38a53)
  nail(b,pos(q,0,0,.061))
  }
+ if(local!==null)fireside(b,p,w,d,local)
 }
 export function vessel(b,p,h,r,color,crate=false){
  let profile=crate?[[0,.84],[.08,.93],[.28,1],[.76,.97],[.94,.88],[1,.84]]:[[0,.71],[.11,.8],[.48,1],[.73,.94],[.88,.51],[.98,.56],[1,.63]]
@@ -528,16 +578,17 @@ function storage(b,p,s,r=.38){
  b.orb(q,r*.164,pick([0xf3952c,0xce5337,0xe8a235,0xfbbb3d]),undefined,'ceramic','blob')
  }
 }
-function cottage(b,p,w,d,id,tall){
+function cottage(b,p,w,d,id,tall,yaw=0){
  let style=id%4
  let ww=w*(style===2?.534:style===3?.512:.598),dd=d*(style===3?.42:.509)
- let base=pos(p,style===1?-.127:style===2?.166:0,.031,-.095*d)
+ let base=pos(p,style===1?-.127:style===2?.166:0,.031,style===1&&yaw!==0?-.042*d:-.095*d)
+ let setBearing=b.frame(base,yaw)
  let tint=[0x879080,0x647878,0x90745b,0x5f7580][style]
  let levels=tall?2:1
  for(let i=0;i<levels;i++){
  let a=pos(base,0,storey*i,0)
  let W=ww-i*.31,D=dd-i*.22
- face(b,a,W,D,style,i)
+ face(b,a,W,D,style,i,yaw?id:null)
  oldRoof(b,pos(a,0,storey,0),W+1.79,D+1.53,i===levels-1?(style===2?2.48:style===1?1.43:1.96):1.19,style,tint)
  for(let s of lr){
  let pt=pos(a,s*(W*.5+.06),2.09,D*.5+.49)
@@ -555,10 +606,18 @@ function cottage(b,p,w,d,id,tall){
  }
  }
  }
+ const J=setBearing()
  let z=d*.443
  // Each platform has a purpose, and wear, tied bundles and plants follow its use.
  if(style===0||style===1){
  let A=pos(p,-w*.44,2.121,z-.11),B=pos(p,-w*.436,2.21,-d*.382)
+ if(yaw&&id===1){
+ A=pos(p,-w*.503,2.174,-d*.386);B=pos(p,-w*.5,2.2,d*.092)
+ for(let x of [A,B]){
+ bar(b,pos(x,.086*w,-2.44,0),pos(x,0,-2.216,0),.083)
+ bar(b,pos(x,.086*w,-2.44,0),pos(x,0,-1.316,0),.053)
+ }
+ }
  for(let q of [A,B])bar(b,pos(q,0,-2.26,0),q,.051)
  let prev=A
  for(let j=0;j<6;j++){
@@ -578,18 +637,20 @@ function cottage(b,p,w,d,id,tall){
  let q=pos(p,.274*w,.033,z-.31)
  vessel(b,q,.416,.226,0x8d977e)
  broad(b,pos(q,0,.31,0),.728,0,5)
- let v=pos(p,-.319*w,.028,z-.263)
+ let v=pos(p,-.319*w,.028,z-(style===1&&yaw!==0?.867:.263))
  storage(b,v,true,.32)
  storage(b,pos(v,.78,0,-.157),style===2,.31)
  }
  if(style!==3){
  let q=pos(p,ww*.231,levels*storey+1.31,-dd*.442)
+ if(J)q.applyMatrix4(J)
  b.put('pole','ceramic',q,[.21,2.31,.21],0x786252)
  iron(b,pos(q,0,.827,0),pos(q,0,.94,0),.24,patina)
  let top=pos(q,0,1.13,0)
  hearths.push(top)
  }
  let win=pos(base,-.24,1.57,dd*.51+.2)
+ if(J)win.applyMatrix4(J)
  b.glow(win,3.72,0xff913e,.45)
 }
 function pulley(b,p,h){
@@ -695,11 +756,11 @@ function relay(b,p,w,d,id){
  for(let k=0;k<2;k++)vessel(b,q(W*.84,.031,(k-.44)*.447),.439,.21,0xa77742,true)
  }
 }
-export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
+export function residence(b,rings,index,y,w,d,id,tall=false,seat=null,register=true){
  let R=rings[index],p=seat||V(R.p.x,y,R.p.z),suspension=[]
- basket(b,p,w,d,id%4,[0,2,5,9].includes(id),!!seat&&[1,10].includes(id))
+ basket(b,p,w,d,id%4,[0,2,5,9].includes(id),!!seat&&[1,10].includes(id),seat?ladderX(id):null)
  if(seat&&![1,3,7].includes(id))relay(b,p,w,d,id)
- else cottage(b,p,w,d,id,tall)
+ else cottage(b,p,w,d,id,tall,!seat?0:id===7?-.263:id===3?.152:.213)
  for(let s of lr){
  if(seat&&id===5&&s<0){
  for(let z of lr){
@@ -732,7 +793,7 @@ export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
  }
  if(!seat&&(id===1||id===4||id===7))pulley(b,pos(p,w*.4,.05,d*.482),id===1?6.75:4.73)
  let q={p,id,w,d,y,suspension,offset:Math.min(d*(id===4||id===2||id===9?.221:.282),2.33),tall}
- homes.push(q)
+ if(register)homes.push(q)
  return q
 }
 export function footway(b,A,D,w=1.51,drop=.52){
@@ -746,7 +807,7 @@ export function footway(b,A,D,w=1.51,drop=.52){
  for(let j=0;j<n;j++){
  let t=(j+.5)/n,pt=Q(t,0,-.062)
  let pitch=steps?0:-Math.atan2(dy-4*deflect*(1-t*2),dx)
- b.box(pt,[w+rnd(.014,.109),steps?.182:.126,dx/n/Math.cos(pitch)*(steps?1.07:.953)],tone(0xd8b988,rnd(.77,1.08)),rot(pitch,a,rnd(-.016,.016)),'timber')
+ b.box(pt,[w+rnd(.014,.109),steps?.182:.126,dx/n/Math.cos(pitch)*(steps?1.07:.953)],tone(0x997752,rnd(.66,1.07)),rot(pitch,a,rnd(-.016,.016)),'timber')
  for(let s of lr)nail(b,Q(t,s*.81,.006),.019)
  if(!steps)b.box(Q(t,0,-.132),[w*.942,.039,dx/n/Math.cos(pitch)*1.031],0x70442b,rot(pitch,a),'timber')
  }
@@ -754,14 +815,14 @@ export function footway(b,A,D,w=1.51,drop=.52){
  for(let j=0;j<nst;j++){
  let u=j/nst,v=(j+1)/nst
  let post=Q(u,s,0)
- bar(b,Q(u,s,-.27),Q(u,s,1.084),.047,0xca9554)
+ bar(b,Q(u,s,-.27),Q(u,s,1.084),.039,0x8b6746)
  for(let h of [-.161,.37,.94]){
- let m=h<0?.095:h<.5?.032:.057
+ let m=h<0?.078:h<.5?.024:.043
  let l=Q(u,s,h),r=Q(v,s,h)
- if(h>0)cable(b,l,r,m,h<.5?.125:.052,0x927348,4)
+ if(h>0)cable(b,l,r,m,h<.5?.125:.052,0x72583c,4)
  else rope(b,l,r,m)
  }
- wrap(b,Q(u,s,.94),up,.066,.162,0xc1a261,3)
+ wrap(b,Q(u,s,.94),up,.056,.133,0x98784d,3)
  if(j%5===3&&dx>3.9)lamp(b,Q(u,s,1.219),.31)
  if(j%3===0&&rnd()<.78)creeper(b,Q(u,s,-.062),rnd(.52,2.64),.736,pick(moss))
  }

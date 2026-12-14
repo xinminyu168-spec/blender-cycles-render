@@ -1,4 +1,5 @@
 import {T,V,shapes,max,min} from './mesh.js'
+import {chooseShapes,rangeSplit} from './range.js'
 
 // Each inexpensive silhouette shares the exact control points of its
 // detailed parent. Normals, pigments and wind coordinates never switch.
@@ -92,11 +93,7 @@ function wood(group,o){
  o.removeFromParent()
 }
 export function createDetail(layers){
- let targets=[],low=new Map()
- for(let key of ['fern','blade0','blade1','blade2','leaflet','tuft','small']){
- let g=shapes[key]
- if(g)low.set(g,foliage(g))
- }
+ let legacy=[],targets=[],buckets=chooseShapes(foliage)
  for(let layer of layers){
  let list=[]
  layer.traverse(o=>{if(o.isMesh)list.push(o)})
@@ -107,19 +104,17 @@ export function createDetail(layers){
  continue
  }
  if(g===shapes.card)o.renderOrder=3
- if(low.has(g))o.renderOrder=2
- if(o.count>85&&low.has(g))partition(o.parent,o,low.get(g),g===shapes.fern?237:871,targets)
- else if(o.count>3500&&(g===shapes.pole||g===shapes.thread))partition(o.parent,o,null,3422,targets)
+ if(g===shapes.fern||g===shapes.blade0||g===shapes.blade1||g===shapes.small)o.renderOrder=2
+ let q=buckets.get(g)
+ if(q)rangeSplit(o,q,targets)
+ else if(o.count>4100&&g===shapes.thread)partition(o.parent,o,null,3181,legacy)
  }
  }
  let prev=V(1e5,1e5,1e5),before=0
  return function detail(eye,fov,h,zoom){
- const scale=min(6.4,max(.39,h/1170*.39/Math.tan(fov*.00872664626)*zoom))
- if(eye.distanceToSquared(prev)<.49&&Math.abs(before-scale)<.029)return
+ const scale=max(140,.5*h*zoom/Math.tan(fov*.00872664626))
+ if(eye.distanceToSquared(prev)<.55&&Math.abs(before-scale)<.043*scale)return
  before=scale;prev.copy(eye)
- for(const {o,box,high,low,gap} of targets){
- let threshold=gap*scale*(o.geometry===high?1.116:.987)
- o.geometry=box.distanceToPoint(eye)>threshold?low:high
- }
+ for(const update of targets)update(eye,scale*scale)
  }
 }

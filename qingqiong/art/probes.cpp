@@ -43,6 +43,10 @@ const int W=320,H=176,D=192,N=W*H*D;
 struct RG{uint8_t r,g;};
 static RG* grove;
 static uint8_t* nearSurface;
+#elif defined(LODGE)
+V org;
+const float step=.15f;
+const int W=64,H=30,D=48,N=W*H*D;
 #else
 const V org={-9,5.4f,10.8f};
 const float step=.18f;
@@ -124,6 +128,9 @@ float trace(V p,V d,float limit,bool early=false){
  return limit;
 }
 bool active(V p){
+#ifdef LODGE
+ return true;
+#endif
  float x=fabsf(p.x),y=p.y,z=p.z;
  if(y>6.23f&&y<10.68f&&x<6.28f&&z>38.02f&&z<52.3f)return true;
  if(y>11.58f&&y<16.08f&&x<5.18f&&z>30.68f&&z<41.9f)return true;
@@ -261,6 +268,10 @@ void run(int n){
 }
 int main(int argc,char **argv){
  if(argc<4)return 1;
+#ifdef LODGE
+ if(argc<8)return 1;
+ org=V{(float)atof(argv[5])-4.8f,(float)atof(argv[6])-.57f,(float)atof(argv[7])-3.6f};
+#endif
  workers=argc>4?atoi(argv[4]):6;if(workers<1||workers>24)workers=6;
  FILE *in=fopen(argv[1],"rb");if(!in)return 2;
  if(fread(&nt,4,1,in)!=1||fread(&nl,4,1,in)!=1||nt>4000000||nt<1||nl>6000||nl<1)return 3;

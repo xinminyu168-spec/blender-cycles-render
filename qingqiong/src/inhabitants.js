@@ -156,7 +156,7 @@ export function residents(app){
  let {Q,dx,dy,ang}=walkways[i],len=hypot(dx,dy)
  if(dx<2.43)continue
  let speed=.72+rnd(.031,.24)
- routes.push({job:i%4,len,speed,ang,fn:t=>Q(t,(i%2?1:-1)*.13,.014),size:rnd(.373,.452)})
+ routes.push({job:i%4,len,speed,ang,bridge:true,give:(i%2?1:-1),fn:t=>Q(t,(i%2?1:-1)*.13,.014),size:rnd(.373,.452)})
  }
  for(let h of homes){
  let sign=h.id%2?1:-1,q=h.p.clone().add(V(h.w*.117*sign,.036,h.d*.313))
@@ -216,6 +216,16 @@ export function residents(app){
  u=progress
  }else angle+=.21*sin(.68*time+i)
  let q=fn(u)
+ if(track[i].bridge){
+ const dx=eye.x-q.x,dz=eye.z-q.z,dy=eye.y-q.y-1.46,d=hypot(dx,dz,dy)
+ let c=cos(ang),s=sin(ang),right=dx*c-dz*s,forward=dx*s+dz*c
+ if(d>2.31)track[i].passing=0
+ else if(!track[i].passing)track[i].passing=abs(right)>.117?-Math.sign(right):-track[i].give
+ let yieldTo=(1-ss(.611,2.31,d))*(track[i].passing||0)
+ let adjust=.333*yieldTo+.071*track[i].give*abs(yieldTo)
+ q.x+=adjust*c;q.z-=adjust*s
+ angle+=.258*yieldTo*Math.tanh(forward*1.5)
+ }
  if(track[i].side){
  let step=1-ss(.62,3.12,hypot(q.z-eye.z,q.y+1.03-eye.y,q.x-eye.x))
  q.x+=track[i].side*step*.333

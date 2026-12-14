@@ -82,8 +82,20 @@ export function quarters(b,l,i){
  srand(398132+i)
  // Small runners, kick plates and details that cast a contact shadow at the rear wall.
  for(let side of sides){
- box(side*(w-.182),.206,(F+Z)*.5,.119,.273,F-Z-.46,brown,'timber')
- box(side*(w-.183),.365,(F+Z)*.5,.142,.043,F-Z-.46,brass,'bronze')
+ // North kick plate runs out against the jamb at each end of the great hall.
+ let end=i===3?22.07:F-.23,back=Z+.23
+ box(side*(w-.182),.206,(back+end)*.5,.119,.273,end-back,brown,'timber')
+ box(side*(w-.183),.365,(back+end)*.5,.142,.043,end-back,brass,'bronze')
+ if(i===3){
+ const x=side*(w-.2)
+ for(let z of [22.103,24.177]){
+ rod(x,.038,z,x,2.78,z,.082,red,'timber')
+ for(let h of [.124,.259,2.142,2.233,2.711])plate(x,h,z,.105,.047,brass,'bronze')
+ }
+ for(let h of [2.359,2.638])box(x,h,23.14,.216,.158,2.36,red,'timber')
+ for(let j=-3;j<=3;j++)box(x,2.494,23.14+j*.267,.079,.208,.087,brass,'bronze',.5)
+ box(x,.096,23.14,.357,.072,2.01,brass,'bronze')
+ }
  }
  if(i===0||i===3)crest(b,0,y+1.891,Z+.52,i===0?.51:.608)
  if(i===0){

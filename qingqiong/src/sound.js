@@ -31,6 +31,21 @@ export function ambience(){
  o.start(t);o.stop(t+duration+.01)
  }
  return {toggle(){ctx.resume();active=!active;out.gain.setTargetAtTime(active?.67:0,ctx.currentTime,.23);return active},
+ step(tile,right,intensity){
+ if(!active)return
+ const time=ctx.currentTime,src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner()
+ src.buffer=noise;src.playbackRate.value=.85+Math.random()*.265
+ filter.type='bandpass';filter.frequency.value=(tile===1?503:tile===2?893:1532)*src.playbackRate.value
+ filter.Q.value=tile===3?.72:1.12
+ p.pan.value=right?.164:-.164
+ src.connect(filter).connect(g).connect(p).connect(out)
+ let v=(.71+.43*intensity)*(.78+Math.random()*.4)
+ for(let [t,a] of [[0,.0001],[.012,.163],[.065,.03],[.096,.079],[.211,.0001]])
+ g.gain.exponentialRampToValueAtTime(v*a,time+t)
+ src.start(time,Math.random()*5);src.stop(time+.241)
+ tone(time+.002,tile===1?132:191,tile===1?62:83,.148,tile===3?.014:.035,p.pan.value)
+ if(tile===1&&Math.random()<.173)tone(time+.048,218,159,.267,.005,p.pan.value*.76)
+ },
  tick(moon,rain=0,wind=1,thunder=false,p=null){
  let t=ctx.currentTime
  if(!active)return

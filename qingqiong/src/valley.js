@@ -3,6 +3,7 @@ import {plume,sapling,fern,broad,fungus,flowers} from './leaf.js'
 import {vine,limb} from './tree.js'
 import {terrainUnder,waterRange} from './basin.js'
 import {lamp} from './city.js'
+import {elephantEars} from './arbors.js'
 import {forestPair} from './companions.js'
 import {pilgrimPath,verge,canopyEdge,ledge} from './approach.js'
 import {outskirts} from './mantle.js'
@@ -171,9 +172,9 @@ function alocasia(b,p,size){
 const lrX=[-1,1]
 function frameGarden(b){
  srand(33034)
- alocasia(b,ground(-7.754,118.376,.264),1.947)
- alocasia(b,ground(-8.37,117.56,.161),2.051)
- alocasia(b,ground(-4.438,123.15),.987)
+ alocasia(b,ground(-7.923,118.366,.362),1.784)
+ alocasia(b,ground(-8.76,117.69,.241),1.927)
+ alocasia(b,ground(-5.44,123.77),.685)
  for(let s of [-1,1]){
  for(let j=0;j<19;j++){
  let p=ground(s*rnd(1.37,5.16),rnd(124,129))
@@ -254,7 +255,7 @@ export function valley(b,regional=false){
  limb(b,s>0?[[11,-.1,119,2],[8.921,1.39,116.865,.946],[6.923,.29,116.177,.695],[4,-.5,112,.19]]:[[s*11,-.1,119,2],[s*8,1.3,117,1.04],[s*5.3,.53,114,.57],[s*4,-.5,112,.19]],10,13)
  }
  sapling(b,ground(-23,53,-.17),15.48,0xffaf2e,1)
- sapling(b,ground(26.31,39,-.32),21.36,0xcf8c2d,1)
+ sapling(b,ground(26.31,39,-.32),18.931,0xc58636,1)
  for(let i=0;i<480;i++){
  let x=rnd(-62,62),z=rnd(-11,138)
  if(waterRange(x,z)<1.09||abs(x)<max(6,(z-44)*.12)||z>95&&abs(x)<15||abs(x)<(132-z)*.73&&z<44)continue
@@ -277,8 +278,8 @@ export function valley(b,regional=false){
  else if(j%3===0)fungus(b,p,r*.55,j%4===0)
  else for(let k=0;k<7;k++)flowers(b,ground(x+rnd(-.59,.59),z+rnd(-.41,.41)),rnd(.21,.54),pick([0x9960dc,0x9276e5,0xe8d6ff,0x6942af,0xb363de]))
  }
- for(let [x,z,h] of [[-5.28,123.7,1.02],[-6.43,120.4,.86],[-8.42,118,1.47],[6.1,124.3,.95],[10.55,118.6,.79],[4.1,126.4,.7]])broad(b,ground(x,z),h,0,11)
- for(let [x,z,h] of [[-4.32,111,1.1],[-3.76,110.3,.87],[2.34,99,.77],[-6.43,114,.69],[4.7,110,.64],[5.34,109,.87],[-7,117,.52]])fungus(b,ground(x,z),h,false)
+ for(let [x,z,h] of [[-5.47,123.9,.588],[-6.43,120.4,.86],[-8.42,118,1.47],[6.1,124.3,.95],[10.55,118.6,.79],[4.1,126.4,.7]])broad(b,ground(x,z),h,0,11)
+ for(let [x,z,h] of [[-4.64,111,.845],[-3.76,110.3,.613],[2.34,99,.77],[-6.43,114,.49],[4.7,110,.64],[5.34,109,.87],[-7,117,.52]])fungus(b,ground(x,z),h,false)
  for(let i=0;i<28;i++){
  let x=rnd(-7.4,-5.3),z=rnd(116,119)
  fungus(b,ground(x,z),rnd(.11,.39),true)
@@ -286,6 +287,7 @@ export function valley(b,regional=false){
  frameGarden(b)
  verge(b,ground)
  canopyEdge(b,ground)
+ elephantEars(b,ground)
  ledge(b,ground)
  forestPair(b,ground)
  // Distinct, life-scale silhouettes. Even with the crest the listener

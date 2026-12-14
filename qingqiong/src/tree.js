@@ -1,6 +1,7 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,floor} from './mesh.js'
 import {plume,sapling,fern,broad} from './leaf.js'
 import {highFork} from './highfork.js'
+import {continuation} from './epiphytes.js'
 import {shapeCrown} from './crownform.js'
 import {lofts} from './loadbay.js'
 import {cambium,outbuildings} from './aging.js'
@@ -114,11 +115,28 @@ function branchTown(b,s){
  a=prev.p.clone().add(V(0,0,prev.d*.49))
  e=h.p.clone().add(V(0,0,-h.d*.49))
  }
- if(west&&i===3){e.x+=.469;e.z+=.165}
+ if(west&&i===3){
+ e.x+=.237;e.z-=.167
+ // Splice an extra tread onto the rim where the stair makes land at 43 degrees.
+ let az=Math.atan2(e.x-a.x,e.z-a.z)
+ b.box(e.clone().add(V(.159*sin(az),-.089,.159*cos(az))),[1.189,.149,.473],0xa07648,rot(0,az,.007),'timber')
+ for(let k of [-1,1])b.bar(e.clone().add(V(0,-.133,k*.447)),e.clone().add(V(-.946,-.699,k*.447)),.075,0x725433,'timber')
+ }
  let length=a.distanceTo(e)
  footway(b,a,e,1.187,min(.553,length*.046))
  if(length>3.72)droop(b,a.clone().add(V(0,-.47,.17)),e.clone().add(V(0,-.477,.21)),rnd(.7,1.447),.87)
- if(prev&&i%3===0)banner(b,a.clone().add(V(0,2.77,-.82)),e.clone().add(V(0,2.87,-.75)),.31,7)
+ if(prev&&i%3===0){
+ const v=V(e.z-a.z,0,a.x-e.x).normalize()
+ if(v.z>0)v.negate()
+ function flagPost(p){
+ let base=p.clone().addScaledVector(v,.579)
+ let tip=base.clone().addScaledVector(v,.297).addScaledVector(up,3.42)
+ b.bar(base.clone().addScaledVector(up,-.11),tip,.047,0x805434,'timber')
+ b.bar(base.clone().addScaledVector(up,1.06),tip.clone().addScaledVector(v,-.16).addScaledVector(up,-.99),.033,0x9d6e47,'rope')
+ return tip
+ }
+ banner(b,flagPost(a),flagPost(e),.31,7)
+ }
  }
  let last=houses.at(-1),q=port(last,s)
  let r2=rings[after(west?79.7:74.3)],dock=V(s*(west?79.3:74.3),q.y+(west?4.09:5.65),west?13.19:14.6)
@@ -159,7 +177,14 @@ function branchTown(b,s){
  for(let r of [p,q])b.bar(r.clone().add(V(0,-1,0)),r.clone().add(V(0,1.2,0)),.088,0x493927)
  cable(b,p.add(V(0,1,0)),q.add(V(0,1,0)),.05,.32,0x73573b,5)
  }
- banner(b,V(s*13,41.3,12.81),V(s*59,44.28,16.33),5.93,36)
+ // The cloth line terminates in the heartwood and a pegged outer cleat.
+ const eye=V(s*52.71,43.326,west?15.34:16.26)
+ const plumb=rings[after(52.7)].p
+ b.bar(plumb,eye,.122,0x664832,'timber')
+ b.bar(eye,rings[after(50.82)].p,.073,0x715033,'timber')
+ const inn=V(s*10.22,40.14,10.216)
+ b.bar(inn,V(6.6*s,40,6.41),.134,0x96683e,'timber')
+ banner(b,inn,eye,west?6.113:4.877,41)
  droop(b,V(s*24,29,13),V(s*70,46.14,14),6.4)
  let r=rings[after(west?54.4:53.5)]
  limb(b,[[...r.p,2.56],[s*59,44.52,20,1.93],[s*65,48,26,1.67],[s*66,54.42,34,1.4],[s*73,69,40,.45]],18,27,.202)
@@ -167,18 +192,20 @@ function branchTown(b,s){
  for(let j=0;j<2;j++){
  let z=-26-j*13,x=s*(46+j*21)
  let path=[[s*3,49,0,4.21],[s*24,45-5*j,-18,2.99],[x,42+j*4,z,2.92],[x+s*15,47+j*9,z-7,2.77],[x+s*23,55+j*4,z-8,3.51],[x+s*23,66+j*8,z-8,.31]]
- let arm=limb(b,path,15,65)
+ const glass=!west&&j===0
+ if(glass)path=[[5,64,-2,4.514],[20.15,61.94,-12,3.52],[39.082,56.675,-19.76,3.079],[54.608,56.172,-21.019,3.092],[66.28,64.321,-26.24,3.81],[68.87,71.17,-30.65,.84]]
+ let arm=limb(b,path,glass?23:15,65)
  sentinel(b,s,Math.abs(x)+22,z-9,114+j*14)
  for(let k=0;k<16;k++)plume(b,V(x+s*(23+rnd(-11,11)),66+j*8+rnd(-5,5),z-8+rnd(-11,11)),rnd(7.4,11),rnd(4,6.7),pick([0x5b7232,0x6c933e,0x8b973d]),1)
- let hut=pendant(b,arm,27,29+j*5.4,7,5.9,1)
- let anchor=V(s*23,26+j*4,-17-j*7)
+ let hut=glass?residence(b,arm,29,47.87,8.42,6.03,4,false,V(42.16,47.87,-19.916),false).p:pendant(b,arm,27,29+j*5.4,7,5.9,1)
+ let anchor=glass?V(23.81,46.22,-14.5):V(s*23,26+j*4,-17-j*7)
  deck(b,anchor,4.17,3.57,1,1.53,true)
  for(let a of [-1,1])for(let f of [-1,1]){
  let foot=anchor.clone().add(V(a*1.71,-.37,f*1.52))
  let top=arm[14+j*2].p.clone().add(V(a,0,f))
  b.bar(foot,top,.058,0xac935c,'rope')
  }
- bridge(b,anchor,hut.clone().add(V(-3.41*s,0,.7)),1.046,1.66,1)
+ bridge(b,anchor,hut.clone().add(V(glass?-4.18:-3.41*s,0,glass?1.331:.7)),1.046,glass?.938:1.66,1)
  for(let k=0;k<21;k++){
  let a=hut.clone().add(V(rnd(-3.14,3.14),-.36,rnd(2.28,2.91)))
  vine(b,a,rnd(1.22,6.1),.033,1)
@@ -186,6 +213,7 @@ function branchTown(b,s){
  }
  for(let i=0;i<30;i++)vine(b,arm[18+Math.floor(rnd(0,21))].p.clone().add(V(0,-2,rnd(-2,2))),rnd(2,9),rnd(.02,.07),0)
  }
+ continuation(b,rings,s)
 }
 function crown(b){
  // The sun-crown is low and wide. The eastern branch forks late, the western

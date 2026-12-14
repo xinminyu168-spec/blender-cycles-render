@@ -231,10 +231,22 @@ body.paint{background:#050b0b}
  .divider span{width:36px;height:36px}
 }
 @media(max-height:550px){.compareDock small{display:none}.compareTop{top:8px}.compareDock{bottom:9px}.compareDock button{font-size:12px;padding:7px 9px;min-width:42px;height:34px}.compareDock nav{display:flex}.compareTop button,.compareTop div{padding:6px 12px;font-size:12px}}
+
+body.onFoot #climb{display:none}
+#onFoot{min-width:0}
+#onFoot button{font-variant-numeric:tabular-nums}
+#destinations{color:var(--gold)}
+#pauseWalk,#walkPace{padding:0;width:40px}
+#exitFoot{font-size:0;gap:0}
+#exitFoot svg{width:19px}
+@media(max-width:395px){#modes button{padding:0 7px;gap:4px}}
+@media(max-width:345px){#modes button{padding:0 5px}#modes svg{width:14px}#modes{right:9px}}
+
 </style>
 </head>
 <body data-world="1">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="walker" viewBox="0 0 24 24"><circle cx="13.5" cy="4" r="2"/><path d="M5 13l2-4 5-2 3 5 4 .7M12.5 8l-2 6 4.6 3.6L17 22m-6-9-2 4-4 4"/></symbol>
 <symbol id="seal" viewBox="0 0 58 64">
  <g stroke="currentColor" stroke-width="1.45" fill="none" stroke-linejoin="round" stroke-linecap="round">
  <path d="M21 9a24 24 0 1 0 16 0M14 18a19.6 19.6 0 0 0 5 30m25-30a19.6 19.6 0 0 1-5 30M29 6v43m-6-29 6-9 6 9M18 43q11-2 11-13 0 11 11 13M23 53l6-5 6 5M8 13l3 6 8 3 6 8M50 13l-3 6-8 3-6 8M13 25q1 8 16 10 15-2 16-10M16 33l-1 4-5 2m32-6 1 4 5 2M24 35l-3 6m13-6 3 6"/>
@@ -281,6 +293,7 @@ body.paint{background:#050b0b}
 </header>
 <div id="modes">
  <button id="enter" title="沿阶入殿 (J)" aria-pressed="false"><svg><use href="#arch"/></svg><span>入殿</span></button><i></i>
+ <button id="walk" title="自由步行 (B)" aria-pressed="false"><svg><use href="#walker"/></svg><span>步行</span></button><i></i>
  <button id="orbit" title="上帝视角 (G)" aria-pressed="false"><svg><use href="#globe"/></svg><span>上帝视角</span></button><i></i>
  <button id="weather" title="四季与天气 (T)"><svg><use href="#cloud"/></svg><span>时令</span></button>
 </div>
@@ -298,6 +311,12 @@ body.paint{background:#050b0b}
 <footer>
  <section class="location"><div class="eyebrow"><span id="area"></span><i></i><span id="number"></span></div>
  <h1 id="name">苍穹林海</h1></section>
+ <div class="bar" id="onFoot" hidden>
+ <button id="destinations" title="选择步行目的地"><svg><use href="#compass"/></svg>步行去哪里</button><i></i>
+ <button id="pauseWalk" title="暂停" data-icon="pause" hidden></button>
+ <button id="walkPace" title="步行速度" hidden>1×</button>
+ <button id="exitFoot" title="切换到自由飞行 (B)"><svg><use href="#close"/></svg>步行</button>
+ </div>
  <div class="bar" id="journey" hidden>
  <button id="march" title="暂停" data-icon="pause"></button>
  <input id="trail" type="range" aria-label="入殿行程" min="0" max="1000" step=".2" value="0">

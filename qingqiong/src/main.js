@@ -18,6 +18,7 @@ import {panorama} from './orbit.js'
 import {reference} from './reference.js'
 import {createDetail} from './detail.js'
 import {comparison} from './compare.js'
+import {walking} from './walking.js'
 import {ascent} from './ascent.js'
 const $=id=>document.getElementById(id),canvas=$('view'),body=document.body,world=body.dataset.world==='1'
 const html=(id,value)=>$(id).innerHTML=value
@@ -74,13 +75,37 @@ async function run(){
  let yaw=0,pitch=tilt,goalYaw=yaw,goalPitch=pitch,baseFov=lens
  const orbit=panorama(app,world,note)
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ const walker=walking(app,{set,note,menu:openPanel,icon,reduced,
+ step:(tile,right,v)=>sound?.step(tile,right,v),
+ turn:(target,angle,instant=false)=>{
+ let d=target-yaw
+ goalYaw=yaw+Math.atan2(Math.sin(d),Math.cos(d));goalPitch=angle
+ if(instant){yaw=goalYaw;pitch=goalPitch;camera.rotation.set(pitch,yaw,0,'YXZ')}
+ }})
+ function stepOff(){
+ if(!walker.active)return
+ walker.leave();dolly=0;vel.set(0,0,0);camera.near=.14;camera.updateProjectionMatrix()
+ }
+ function onFoot(){
+ hideHint();stop()
+ if(walker.active){stepOff();return}
+ let turnBack=orbit.active
+ if(turnBack)god()
+ if(!world){app.pu.density.value=.0037;app.pu.haze.value=.35;app.pu.strength.value=1}
+ pending=null;transition=0;$('veil').style.opacity=0
+ dolly=0;vel.set(0,0,0);stick.set(0,0,0);baseFov=65
+ if(world&&turnBack)region.visit(1,V(0,1,79))
+ walker.enter(turnBack);camera.near=.073;resize()
+ }
+ $('walk').onclick=onFoot
+ $('exitFoot').onclick=stepOff
  function resize(){
  app.resize(scale)
  const a=camera.aspect
  let f=baseFov
  {
  if(body.classList.contains('paint'))f=lens
- else if(!idx&&!world&&!orbit.active)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
+ else if(!idx&&!world&&!orbit.active&&!walker.active)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
  else if(a<1.56)f=clamp(f*Math.pow(1.56/a,.39),f,79)
  }
  camera.fov=f;camera.updateProjectionMatrix()
@@ -103,6 +128,7 @@ async function run(){
  set('light',on?'moon':'sun',on?'切换日光':'切换月夜')
  }
  function place(i){
+ stepOff()
  if(orbit.active)orbit.set(false)
  if(!world){app.pu.density.value=.0037;app.pu.haze.value=.35;app.pu.strength.value=1}
  idx=(i+spots.length)%spots.length
@@ -149,6 +175,7 @@ async function run(){
  set('march',rest?'play':'pause',rest?miles>=ascent.distance?'重新入殿':'继续步行':'暂停步行')
  }
  function enter(){
+ stepOff()
  if(trek){stop();return}
  stop();hideHint()
  let begin=()=>{
@@ -175,6 +202,7 @@ async function run(){
  },()=>{resize();hideHint()},()=>app.resize(scale))
  const art=reference(compare)
  function patrol(){
+ if(walker.active){walker.pause();return}
  if(trek){$('march').click();return}
  if(tour){stop();return}
  
@@ -188,6 +216,7 @@ async function run(){
  function full(){if(document.fullscreenElement)document.exitFullscreen();else if(body.requestFullscreen)body.requestFullscreen().catch(()=>note('当前浏览器不支持全屏'));else hideUI()}
  const climate=seasons(app,openPanel,note,reduced)
  function god(){
+ stepOff()
  stop();hideHint()
  if(orbit.active){
  orbit.set(false)
@@ -209,7 +238,7 @@ async function run(){
  if(region)region.bindMap(p=>{pending=()=>{place(0);region.moveTo(p,camera);look(camera.position.clone(),p);$('name').textContent='林海漫游';$('number').textContent='10 km²'};transition=1;$('drawer').close()})
  }
  function help(){
- openPanel('林间行记','<strong>沿阶入殿</strong><p>按 J 从树根石阶走进门厅，沿树腹楼梯上到正殿。空格暂停，拖动进度条可回看，点速度切换快慢。拖动画面或用方向键 W A S D 接管镜头。</p><strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠。按 X 剖开母树，点选楼层或拖动高度，查看四间殿室、东侧小屋和树腹内梯。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'殿室按 3 米一层设计，层间保留树体和承重空间。内部格局与背面按画面推定。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。按 C 拖动对照原画与实时画面。可选正殿、门厅、东西枝或鹿鸣坡放大。高清原画支持双击和双指缩放。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
+ openPanel('林间行记','<strong>自由步行</strong><p>按 B 落到附近的步道，W A S D 行走，拖动环顾。双击一块地板，或点「步行去哪里」选择房间和悬屋。沿途按空格暂停，拖动画面或推摇杆接管。再按 B 进入自由飞行。</p><strong>沿阶入殿</strong><p>按 J 从树根石阶走进门厅，沿树腹楼梯上到正殿。空格暂停，拖动进度条可回看，点速度切换快慢。拖动画面或用方向键 W A S D 接管镜头。</p><strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠。按 X 剖开母树，点选楼层或拖动高度，查看四间殿室、东侧小屋和树腹内梯。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'殿室按 3 米一层设计，层间保留树体和承重空间。内部格局与背面按画面推定。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。按 C 拖动对照原画与实时画面。可选正殿、门厅、东西枝或鹿鸣坡放大。高清原画支持双击和双指缩放。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
  for(let b of document.querySelectorAll('.options button'))b.onclick=()=>{
  quality=b.textContent;scale=quality==='流畅'?.65:quality==='精细'?1.32:autoScale
  resize()
@@ -251,6 +280,7 @@ async function run(){
  if(k==='KeyC')compare?.show()
  if(k==='KeyG')god()
  if(k==='KeyJ')enter()
+ if(k==='KeyB')onFoot()
  if(k==='KeyX'){if(!orbit.active)god();orbit.inspect(!orbit.section)}
  if(k==='KeyT')climate.open()
  if(k==='KeyH')hideUI()
@@ -260,12 +290,12 @@ async function run(){
  if(k==='ArrowRight'||k==='ArrowDown')jump(idx+1)
  if(k==='ArrowLeft'||k==='ArrowUp')jump(idx-1)
  if(k==='Home'||k==='KeyR')jump(0)
- if(k==='Escape'){stop();body.classList.remove('hidden')}
+ if(k==='Escape'){stop();stepOff();body.classList.remove('hidden')}
  })
  document.addEventListener('keyup',e=>activeKeys.delete(e.code))
  let lastTap=0
  canvas.oncontextmenu=e=>e.preventDefault()
- canvas.ondblclick=e=>{if(orbit.active)orbit.focus(e.clientX,e.clientY)}
+ canvas.ondblclick=e=>{if(orbit.active)orbit.focus(e.clientX,e.clientY);else if(walker.active)walker.pick(e.clientX,e.clientY)}
  canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,pan:e.button>0||e.shiftKey});hideHint()
@@ -275,11 +305,12 @@ async function run(){
  if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y
  p.moved+=abs(dx)+abs(dy)
- if(p.moved>2)stop()
+ if(p.moved>2){stop();if(walker.active)walker.cancel()}
  if(pointers.size===2){
  let other=[...pointers.values()].find(x=>x!==p)
  let change=hypot(other.x-e.clientX,other.y-e.clientY)-hypot(other.x-p.x,other.y-p.y)
  if(orbit.active){orbit.wheel(-change*3.7);orbit.move(dx*.5,dy*.5,true)}
+ else if(walker.active)walker.scroll(change*.012)
  else dolly+=change*.081
  }else{
  if(orbit.active){orbit.move(dx,dy,p.pan);p.x=e.clientX;p.y=e.clientY;return}
@@ -300,12 +331,12 @@ async function run(){
  if(hit.distanceTo(p)<392&&region.ground(hit)<-8.97)app.u.impulse.value.set(hit.x,hit.z,clock,1.66)
  }
  }
- if(orbit.active&&e.pointerType==='touch'&&pointers.get(e.pointerId)?.moved<4&&pointers.size===1){
- let t=performance.now();if(t-lastTap<322)orbit.focus(e.clientX,e.clientY);lastTap=t
+ if((orbit.active||walker.active)&&e.pointerType==='touch'&&pointers.get(e.pointerId)?.moved<4&&pointers.size===1){
+ let t=performance.now();if(t-lastTap<322){if(walker.active)walker.pick(e.clientX,e.clientY);else orbit.focus(e.clientX,e.clientY)}lastTap=t
  }
  pointers.delete(e.pointerId)
  }
- canvas.addEventListener('wheel',e=>{e.preventDefault();stop();hideHint();if(orbit.active){orbit.wheel(clamp(e.deltaY*(e.deltaMode===1?24:1),-386,386));return}dolly-=clamp(e.deltaY*(e.deltaMode===1?24:1),-144,144)*.044},{passive:false})
+ canvas.addEventListener('wheel',e=>{e.preventDefault();stop();hideHint();if(orbit.active){orbit.wheel(clamp(e.deltaY*(e.deltaMode===1?24:1),-386,386));return}if(walker.active){walker.scroll(-clamp(e.deltaY*(e.deltaMode===1?24:1),-136,136)*.009);return}dolly-=clamp(e.deltaY*(e.deltaMode===1?24:1),-144,144)*.044},{passive:false})
  const joystick=$('stick')
  function joy(e){
  let box=joystick.getBoundingClientRect()
@@ -334,6 +365,7 @@ async function run(){
  }
  pitch=mix(pitch,goalPitch,1-Math.exp(-dt*23));yaw=mix(yaw,goalYaw,1-Math.exp(-dt*23))
  camera.rotation.set(pitch,yaw,0,'YXZ')
+ if(walker.active){walker.tick(dt,delta,fast,yaw);return}
  let dir=camera.getWorldDirection(V())
  let speed=world?region.speed(pos,fast):fast?25:7.5
  let v=V(Math.cos(yaw),0,-Math.sin(yaw)).multiplyScalar(delta.x).addScaledVector(dir,-delta.z).addScaledVector(up,delta.y).clampLength(0,1).multiplyScalar(speed)
@@ -397,10 +429,10 @@ async function run(){
  look(V(...p),V(...q));camera.fov=f;camera.updateProjectionMatrix()
  tick(last+dt*1000)
  }
- window.qa={ascent,walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
+ window.qa={walker,ascent,walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,fly,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
  $('loader').style.opacity=0
- setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active&&!trek)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
+ setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active&&!trek&&!walker.active)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
 }
 run().catch(e=>{console.error(e.stack);$('progress').textContent='无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。'})

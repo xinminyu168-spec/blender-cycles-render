@@ -223,3 +223,14 @@ body.paint{background:#050b0b}
  .divider span{width:36px;height:36px}
 }
 @media(max-height:550px){.compareDock small{display:none}.compareTop{top:8px}.compareDock{bottom:9px}.compareDock button{font-size:12px;padding:7px 9px;min-width:42px;height:34px}.compareDock nav{display:flex}.compareTop button,.compareTop div{padding:6px 12px;font-size:12px}}
+
+body.onFoot #climb{display:none}
+#onFoot{min-width:0}
+#onFoot button{font-variant-numeric:tabular-nums}
+#destinations{color:var(--gold)}
+#pauseWalk,#walkPace{padding:0;width:40px}
+#exitFoot{font-size:0;gap:0}
+#exitFoot svg{width:19px}
+@media(max-width:395px){#modes button{padding:0 7px;gap:4px}}
+@media(max-width:345px){#modes button{padding:0 5px}#modes svg{width:14px}#modes{right:9px}}
+

@@ -1,1 +1,1 @@
-{"name":"qingqiong","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node art/tools.mjs","bake":"node art/tools.mjs bake"},"dependencies":{"esbuild":"0.25.10","three":"0.180.0"}}
+{"name":"qingqiong","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node art/tools.mjs","bake":"node art/tools.mjs bake","paths":"node art/tools.mjs paths"},"dependencies":{"esbuild":"0.25.10","three":"0.180.0"}}

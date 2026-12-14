@@ -2,7 +2,7 @@
 // lattice transfers its weight to the same two saddles as the floor above.
 // Use local seeds so splitting one fan of roots never rearranges the street.
 import {T,V,Batch,circle,up,rot,align,abs,sin,cos,PI,tau,mix,ss,max,min,clamp,rnd,pick,tone,srand,shapes,sweep,cable} from './mesh.js'
-import {vessel,creeper,garden,homes} from './dwell.js'
+import {vessel,creeper,garden,homes,ladderX} from './dwell.js'
 import {lamp} from './city.js'
 const lr=[-1,1], to=(p,x,y,z)=>V(p.x+x,p.y+y,p.z+z)
 const post=(b,a,e,r,c=0x775339,m='timber')=>b.bar(a,e,r,c,m,'pole')
@@ -12,9 +12,9 @@ const band=(b,a,e,t,r,c=0x9a7439)=>{
  for(let j of [-1,1])post(b,p.clone().addScaledVector(v,j*.018),p.clone().addScaledVector(v,j*.071),r,c,'bronze')
 }
 function loft(b,{id,p,w,d}){
- const drop=id===1?5.67:id===7?5.14:4.362,W=.244*w,D=.214*d
- const x0=id===1?-.42:id===3?.351:.149
- const base=to(p,x0,-drop,-.17*d)
+ const drop=id===1?4.98:id===7?4.76:4.346,W=w*(id===7?.134:.155),D=.189*d
+ const x0=id===1?-1.426:id===3?-.136:.192
+ const base=to(p,x0,-drop,-.204*d)
  const pt=(i,k,h=0)=>to(base,W*i,h,D*k)
  // Rebated split bamboo. The lower braces meet under the center of the rack.
  const count=Math.ceil(2*D/.151)
@@ -25,9 +25,9 @@ function loft(b,{id,p,w,d}){
  for(let side of lr){
  post(b,pt(1.097,side,-.167),pt(-1.097,side,-.167),.132)
  for(let s of lr){
- let bottom=pt(side,s,-.322),cap=to(p,side*w*.386,-.52,d*(s===1?.316:-.421))
- post(b,bottom,cap,.103,0x79553a)
- band(b,bottom,cap,.093,.125);band(b,bottom,cap,.933,.122)
+ let bottom=pt(side,s,-.322),cap=to(p,side*w*.268+x0*.5,-.52,d*(s===1?.206:-.414))
+ post(b,bottom,cap,.083,0x67523d)
+ band(b,bottom,cap,.093,.103);band(b,bottom,cap,.933,.104)
  let run=pt(side,-s,-.311),low=pt(.19*side,.13*s,-.78)
  post(b,bottom,run,.126)
  post(b,low,bottom,.079)
@@ -35,23 +35,36 @@ function loft(b,{id,p,w,d}){
  line(b,bottom,to(p,side*w*.487,-.516,s*d*.396),.055)
  for(let h of [.3,.77,1.047]){
  let a=bottom.clone().lerp(cap,(h+.322)/(drop-.198))
- post(b,a,to(a,base.x-a.x,0,0),h>.83?.058:.035,0x87643d)
+ let latch=s>0?base.x:p.x+ladderX(id)+.456*side
+ post(b,a,to(a,latch-a.x,0,0),h>.83?.058:.035,0x87643d)
+ if(s<0)post(b,to(a,latch-a.x,0,0),to(base,latch-base.x,0,-D),.037,0x6f543c)
  }
  creeper(b,bottom,rnd(1.6,5.1),.69,0x505627)
  }
- // A forked raker and a ladder fixed against one side for access.
- let A=pt(side*.91,.597),E=to(p,w*side*.286,-.204,d*.076)
+ // Rear access leaves the occupied floor intact. Each stringer stands
+ // outside the overhang and the feet are carried by extended floor joists.
+ let L=ladderX(id),toe=to(p,L+side*.321,-drop,-d*.5-.472)
+ let rail=to(p,L+side*.321,0,-d*.5-.278)
+ let ledger=to(base,L+side*.321-x0,-.13,-D*.159)
+ post(b,ledger,to(toe,0,-.13,-.079),.09,0x5c422c)
+ post(b,toe,rail,.047,0x774829)
+ post(b,rail,to(rail,.123*side,0,.443),.08,0x805837)
+ post(b,rail,to(p,L+side*.446,.836,-d*.494),.042,0x8a5b36)
+ post(b,to(toe,0,-.102,0),to(p,L+side*.401,-.52,-d*.447),.037,0x7d613e,'rope')
  if(side<0){
- const rung=s=>a=>to(A.clone().lerp(E,a),.12,0,s*.306)
- for(let s of lr)post(b,rung(s)(0),rung(s)(1),.041)
- for(let j=1;j<=Math.floor(drop/.279);j++){
- let t=j*.279/drop
- post(b,rung(-1)(t),rung(1)(t),.031,0x997949)
+ for(let k=1,n=Math.round(drop/.277);k<=n;k++){
+ let m=toe.clone().lerp(rail,k/n)
+ post(b,to(m,-.048,0,0),to(m,.695,0,0),.032,0x987656)
  }
- }else {
- post(b,A,E,.058)
+ let n=Math.ceil((base.z-D-toe.z)/.18)
+ for(let k=0;k<n;k++){
+ let z=(base.z-D-toe.z)*(k+.5)/n
+ b.box(to(toe,.321,-.036,z),[.849,.082,.174],0x846746,undefined,'timber')
+ }
+ }
+ let A=pt(side*.91,.597),E=to(p,w*side*.268+x0*.71,-.204,d*.076)
+ post(b,A,E,.053)
  cable(b,pt(side,-1,1.011),pt(side,1,1.011),.03,.086)
- }
  let row=pt(side*.709,-.611,.079)
  for(let k=0;k<4;k++){
  let foot=to(row,rnd(-.071,.072),0,.568*k)
@@ -60,7 +73,7 @@ function loft(b,{id,p,w,d}){
  }
  // Alternate open and woven partitions, retaining gaps between battens.
  for(let k of lr)for(let i=0;i<27;i++){
- if(i>13&&i<21&&k===1)continue
+ if(i>13&&i<21&&k===1||k<0&&abs(base.x+W*(2*(i+.5)/27-1)-p.x-ladderX(id))<.468)continue
  let a=pt(2*(i+.5)/27-1,k,.057),t=rnd(.763,.982)
  let c=to(a,.024*sin(i),t,.132*k)
  post(b,a,c,.035,0x845839)
@@ -70,7 +83,7 @@ function loft(b,{id,p,w,d}){
  post(b,pole,tip,.058)
  post(b,tip,to(tip,.681,0,0),.047)
  line(b,to(tip,.562,0,0),to(tip,.562,-.227,0),.022)
- lamp(b,to(tip,.562,-.441,0),.421)
+ lamp(b,to(tip,.562,-.441,0),.238)
  garden(b,pt(-.743,1.116,.053),.823,2.621)
  // Strands hang in clumps from the timbers. Several are tied off at a lower
  // rail, the others are living aerial roots with tapered branchlets.

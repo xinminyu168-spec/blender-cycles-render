@@ -79,6 +79,31 @@ export class Batch{
  this.put(g,m,V().lerpVectors(a,b,.5),[r*wide,d,r],c,align(a,b))
  }
  glow(p,r,c,k=1){this.lights.push([vec(p),r,tone(c,k)])}
+ // Rotate terrain-conforming assemblies as a unit. The recording boundary
+ // preserves per-instance materials, IDs and the positions of actual lights.
+ frame(p,yaw){
+ const starts=new Map([...Object.values(this.surfs).map(q=>[q,q.p.length]),...Object.values(this.instances).map(q=>[q,q.mat.length])])
+ const l=this.lights.length
+ const a=cos(yaw),d=sin(yaw)
+ const F=new T.Matrix4().makeRotationY(yaw)
+ F.setPosition(p.x-p.x*a-p.z*d,0,p.z+p.x*d-p.z*a)
+ return ()=>{
+ if(!yaw)return
+ let v=V(),m=new T.Matrix4()
+ for(let q of Object.values(this.surfs)){
+ let i0=starts.get(q)||0
+ for(let i=i0;i<q.p.length;i+=3){
+ v.fromArray(q.p,i).applyMatrix4(F).toArray(q.p,i)
+ if(q.n.length>i)v.fromArray(q.n,i).transformDirection(F).toArray(q.n,i)
+ }
+ }
+ for(let q of Object.values(this.instances)){
+ for(let i=starts.get(q)||0;i<q.mat.length;i+=16)m.fromArray(q.mat,i).premultiply(F).toArray(q.mat,i)
+ }
+ for(let i=l;i<this.lights.length;i++)this.lights[i][0]=this.lights[i][0].clone().applyMatrix4(F)
+ return F
+ }
+ }
  finish(){
  if(this.sections)for(let s of Object.values(this.sections))s.finish()
  for(let [m,b] of Object.entries(this.surfs)){

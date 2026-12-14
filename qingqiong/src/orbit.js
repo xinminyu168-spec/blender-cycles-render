@@ -29,11 +29,18 @@ export function panorama(app,world,note){
  zoom=radius=world?393:180
  if(camera.aspect<1.02)zoom=radius*=1.42
  }
+ function orbitLegend(){
+ if(!active)return
+ $('name').textContent=section?$('cutName').textContent:world?'苍穹林海':'青穹殿'
+ $('area').textContent=section?'树腹剖面':'上帝视角'
+ $('number').textContent=section?$('cutY').value:cut?'隐去上冠':world?'10 km²':'母树全景'
+ }
  function sectionHeight(h){
  app.u.slice.value=h;cap(h)
  $('cutY').value=h.toFixed(2)+' m'
  let i=plan.levels.findIndex(l=>h>=l.y&&h<=l.y+3.16)
  $('cutName').textContent=i>=0?plan.levels[i].name:h<6.84?'树根平台':h>27?'上部树干':h>10.22&&h<12.21?'东侧小屋':'树腹阶廊'
+ orbitLegend()
  for(let el of document.querySelectorAll('[data-room]'))el.setAttribute('aria-pressed',String(+el.dataset.room===i))
  }
  function focusRoom(i){
@@ -48,7 +55,7 @@ export function panorama(app,world,note){
  section=v
  $('cutTree').setAttribute('aria-pressed',String(v));$('slicer').hidden=!v
  if(v){$('notice').style.opacity=0;cut=false;$('cutaway').setAttribute('aria-pressed','false');focusRoom(0)}
- else {cap(20000);app.u.slice.value=20000;reset()}
+ else {cap(20000);app.u.slice.value=20000;reset();orbitLegend()}
  }
  $('sectionY').oninput=e=>{
  let h=+e.target.value
@@ -60,7 +67,7 @@ export function panorama(app,world,note){
  for(let b of document.querySelectorAll('[data-room]'))b.onclick=()=>focusRoom(+b.dataset.room)
  function setCut(v){
  section=false;$('slicer').hidden=true;$('cutTree').setAttribute('aria-pressed','false')
- cut=v
+ cut=v;orbitLegend()
  cap(v?44:20000)
  app.u.slice.value=v?44:20000
  $('cutaway').setAttribute('aria-pressed',String(v))
@@ -71,6 +78,11 @@ export function panorama(app,world,note){
  }
  function set(v){
  active=v;spinMode(false);setCut(false);cull(camera.position)
+ if(!v){
+ $('area').textContent=world?'苍穹林海':'青穹殿'
+ $('number').textContent='自由飞行'
+ $('name').textContent=world?'林海漫游':'母树漫游'
+ }
  document.body.classList.toggle('orbit',v)
  $('orbit').setAttribute('aria-pressed',String(v))
  $('orbit').querySelector('span').textContent=v?'自由飞行':'上帝视角'
