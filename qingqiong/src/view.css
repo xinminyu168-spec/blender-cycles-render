@@ -122,3 +122,19 @@ body[data-world="1"] #art,body[data-world="1"] .bar i:last-of-type{display:none}
 }
 @media(max-width:360px){#full{display:none}.bar{gap:0}.bar button{font-size:12px;padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#reference{width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;background:#040a0a;overflow:hidden}
+.artglass{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:hidden}
+.artglass:active{cursor:grabbing}
+.artglass img{position:absolute;left:0;top:0;transform-origin:top left;pointer-events:none;max-width:none;max-height:none}
+.refHead,.refTools,.refMsg{position:absolute;z-index:2;display:flex;align-items:center}
+.refHead{top:max(18px,env(safe-area-inset-top));left:22px;right:22px;justify-content:space-between;pointer-events:none;letter-spacing:.13em;text-shadow:0 1px 6px #000}
+.refHead span,.refTools,.refHead button,.refMsg{border-radius:33px;border:var(--line);background:#0b1819d9;backdrop-filter:blur(15px)}
+.refHead span,.refMsg{padding:10px 18px}.refHead small{color:var(--gold);font:13px Georgia;letter-spacing:.03em}
+.refTools,.refMsg{bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px}
+.refMsg{bottom:50%;padding:12px 21px;white-space:nowrap}
+.refTools button,.refHead button{padding:0 13px;height:39px;min-width:40px;border-radius:28px}
+.refTools button:hover{background:#eee4bf1a}
+.refTools output{color:var(--gold);min-width:52px;font-variant-numeric:tabular-nums;text-align:center}
+.refTools [data-scale=plus],.refTools [data-scale=minus]{font-size:21px}
+@media(max-width:400px){.refTools button{padding:0 9px}}

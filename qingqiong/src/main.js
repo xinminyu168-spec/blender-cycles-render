@@ -5,6 +5,7 @@ import {hero} from './tree.js'
 import {valley,floorY} from './valley.js'
 import {life,understory} from './life.js'
 import {ambience} from './sound.js'
+import {reference} from './reference.js'
 const $=id=>document.getElementById(id),canvas=$('view'),body=document.body,world=body.dataset.world==='1'
 const html=(id,value)=>$(id).innerHTML=value
 const icon=(key,label='')=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'+label
@@ -34,12 +35,12 @@ async function run(){
  for(let build of [hero,valley,understory]){
  let b=new Batch(scene,material,build.name);build(b);groups.push(b.finish());await nextFrame()
  }
- app.resize();app.bake();app.survey();life(app)
+ app.resize();app.bake();life(app)
  let region=null
  // REGION
  const spots=region?.spots||mainSpots
  let n=0,fps=0,start=performance.now(),last=0,clock=0,idx=0,night=0,targetNight=0,sound=null
- let mode=0,scale=1,tour=false,tourTime=0,transition=0,pending=null,paint=false,quality='自动',capture=false
+ let scale=1,tour=false,tourTime=0,transition=0,pending=null,quality='自动',capture=false
  let activeKeys=new Set(),pointers=new Map(),stick=V(),vel=V(),dolly=0,autoScale=1,slow=0
  let yaw=0,pitch=tilt,goalYaw=yaw,goalPitch=pitch,baseFov=lens
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -47,7 +48,7 @@ async function run(){
  app.resize(scale)
  const a=camera.aspect
  let f=baseFov
- if(!paint){
+ {
  if(!idx&&!world)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
  else if(a<1.56)f=clamp(f*Math.pow(1.56/a,.39),f,79)
  }
@@ -61,19 +62,13 @@ async function run(){
  let [name,area]=spots[idx]
  $('name').textContent=name;$('area').textContent=area
  $('number').textContent=String(idx+1).padStart(2,'0')+' / '+String(spots.length).padStart(2,'0')
- $('indicator').textContent=paint?'原画投影':tour?'巡游中':''
- $('art').setAttribute('aria-pressed',String(paint))
- set('art',paint?'leaf':'focus',paint?'回到实时场景':'原画投影',paint?'实时场景':'原画投影')
+ $('indicator').textContent=tour?'巡游中':''
+ set('art','focus','高清原画','高清原画')
  set('tour',tour?'pause':'play',tour?'停止巡游':'开始巡游',tour?'暂停':'巡游')
  }
  function light(on){
  targetNight=on?1:0
  set('light',on?'moon':'sun',on?'切换日光':'切换月夜')
- }
- function paintMode(on){
- paint=on;body.classList.toggle('paint',on)
- if(on){light(false);night=0}
- resize();label()
  }
  function place(i){
  idx=(i+spots.length)%spots.length
@@ -87,21 +82,19 @@ async function run(){
  }
  function cut(i,instant=false){
  $('drawer').close();hideHint()
- if(paint)paintMode(false)
+ 
  if(instant||reduced){pending=null;transition=0;place(i);$('veil').style.opacity=0}
  else {pending=()=>place(i);transition=1}
  }
  function stop(){
  if(tour){tour=false;label()}
- if(paint)paintMode(false)
+ 
  }
  function jump(i,instant=false){stop();cut(i,instant)}
- function art(){
- stop();cut(0,true);paintMode(true)
- }
+ const art=reference()
  function patrol(){
  if(tour){stop();return}
- if(paint)paintMode(false)
+ 
  tour=true;cut(idx);label()
  }
  function hideHint(){$('hint').classList.remove('show')}
@@ -119,7 +112,7 @@ async function run(){
  if(region)region.bindMap(p=>{pending=()=>{place(0);region.moveTo(p,camera);look(camera.position.clone(),p);$('name').textContent='林海漫游';$('number').textContent='10 km²'};transition=1;$('drawer').close()})
  }
  function help(){
- openPanel('林间行记','<strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>方向键切换地点，空格巡游，N 切换昼夜，H 隐藏界面，F 全屏。轻按左上角回到起点。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'每层楼高 3 米。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。原画投影将参考图映到初始机位所见的表面，移动后恢复三维材质。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
+ openPanel('林间行记','<strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>方向键切换地点，空格巡游，N 切换昼夜，H 隐藏界面，F 全屏。轻按左上角回到起点。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'每层楼高 3 米。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
  for(let b of document.querySelectorAll('.options button'))b.onclick=()=>{
  quality=b.textContent;scale=quality==='流畅'?.65:quality==='精细'?1.32:autoScale
  resize()
@@ -132,8 +125,8 @@ async function run(){
  $('dismiss').onclick=()=>$('drawer').close()
  $('drawer').onclick=e=>{if(e.target===$('drawer'))$('drawer').close()}
  $('back').onclick=()=>jump(idx-1);$('forward').onclick=()=>jump(idx+1)
- $('light').onclick=()=>{if(paint)paintMode(false);light(!targetNight)}
- $('art').onclick=()=>paint?paintMode(false):art()
+ $('light').onclick=()=>{;light(!targetNight)}
+ $('art').onclick=()=>{stop();hideHint();art()}
  $('clean').onclick=hideUI;$('full').onclick=full
  $('snap').onclick=()=>capture=true
  $('audio').onclick=()=>{
@@ -146,7 +139,7 @@ async function run(){
  window.addEventListener('resize',resize)
  window.addEventListener('blur',()=>{activeKeys.clear();pointers.clear();stick.set(0,0,0)})
  document.addEventListener('keydown',e=>{
- if($('drawer').open||e.ctrlKey||e.altKey||e.metaKey)return
+ if($('drawer').open||document.getElementById('reference').open||e.ctrlKey||e.altKey||e.metaKey)return
  let k=e.code
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault()
  if(e.repeat)return
@@ -237,7 +230,8 @@ async function run(){
  night=mix(night,targetNight,1-Math.exp(-dt*2.5))
  if(region)region.update(camera.position,dt,night)
  sound?.tick(night)
- app.draw(clock,night,paint?.967:0)
+ if(document.getElementById('reference').open)return
+ app.draw(clock,night)
  if(capture){
  capture=false
  canvas.toBlob(blob=>{if(blob){let link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='焰穹纪-'+$('name').textContent+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),4000)}})
@@ -257,6 +251,6 @@ async function run(){
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
  $('loader').style.opacity=0
- setTimeout(()=>{$('loader').hidden=true;if(!tour&&!paint)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
+ setTimeout(()=>{$('loader').hidden=true;if(!tour)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
 }
 run().catch(e=>{console.error(e.stack);$('progress').textContent='无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。'})

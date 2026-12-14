@@ -3,7 +3,7 @@ import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const files=fs.readdirSync('assets').filter(s=>/webp$|gz$/.test(s)).map(s=>'assets/'+s)
-files.push('art/projection.jpg')
+// The full-resolution original is loaded on demand and stays out of the GPU pack.
 let pack={}
 for(let path of files)pack[path.split('/').pop().split('.')[0]]=fs.readFileSync(path).toString('base64')
 fs.writeFileSync('pack.js','window.dataPack='+JSON.stringify(pack)+';')

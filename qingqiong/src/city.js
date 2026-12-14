@@ -161,7 +161,47 @@ export function bridge(b,a,d,w=1.43,sag=1,detail=1){
  if(i===n-1)b.bar(at(1,s,-.22),at(1,s,1.08),.061,grain,'solid','thread')
  }
 }
+function crest(b,x,y,z,r){
+ let at=(a,h)=>V(x+a*r,y+h*r,z)
+ function disc(depth,rr,c){b.put('disc','solid',[x,y,z+depth*r],[r*rr,r*.129,r*rr],c,rot(PI/2,0,0))}
+ disc(0,1.17,0xb0713a);disc(.09,1.03,0x46251e);disc(.15,.845,0x7c3622);disc(.2,.724,0x2d2721)
+ for(let i=0;i<12;i++){
+ let a=i*PI/6
+ let pts=[[.055,0],[.317,.21],[.63,.12],[.772,0],[.63,-.12],[.317,-.21],[.055,0]].map(([d,k])=>[x+r*d*cos(a+k),y+r*d*sin(a+k),z+.306*r,.027*r])
+ sweep(b,pts,0xd69545,'solid',5,9)
+ b.orb([x+cos(a)*r*.949,y+sin(a)*r*.949,z+.224*r],.059*r,gold,undefined,'solid','blob')
+ }
+ disc(.277,.127,0xeb8d38)
+ for(let s of sides){
+ let path=[[.12,-1.21],[1.11,-.87],[1.44,-.11],[1.7,.44],[2.37,.73]].map(([a,h],i)=>[x+s*a*r,y+h*r,z,.165*r*(1.1-i*.22)])
+ sweep(b,path,bronze,'solid',8,18)
+ }
+}
+function sanctuary(b){
+ let c=0xba8042
+ crest(b,0,26.76,26.22,1.23)
+ for(let s of sides){
+ // Curved eaves trace the old wood of the central hall.
+ for(let [y,z,r] of [[24.6,27.4,10.48],[18.6,36.27,7.17],[13.2,44.95,6.69],[8.1,54.12,8.94]]){
+ let k=r*.1
+ for(let j=0;j<2;j++){
+ let path=[[0,-.38],[.19,-.31],[.42,j===0?-.89:-.39],[.79,-.72],[1,.061],[1.053,.49],[1.013,.58],[.996,.33]].map(([u,v],i)=>[s*u*r,y+v*k,z+.19*cos(4*u),(.128-j*.043)*k*(1.11-i*.069)])
+ sweep(b,path,j?0xe7ba73:0x9d552d,'solid',7,25)
+ }
+ }
+ let arch=[[1.88,29.64,20.3,1.17],[3.26,32.33,20,1.19],[2.5,35.36,19,.82],[.62,39.16,18,.53],[.11,41.87,17,.13]]
+ for(let j=0;j<3;j++)sweep(b,arch.map(([x,y,z,r])=>[s*(x+j*.26),y,z+j*.66,j===0?r:r*.229]),[0x41261c,0xce9140,0x6b703a][j],'solid',10,24)
+ for(let i=0;i<8;i++){
+ let x=s*(2.37+i*.67)
+ b.box([x,27.14,26.31],[.52,.61+i%3*.113,.053],i%3?0x9b2033:0xc4392d,rot(.14,0,s*.073))
+ }
+ for(let i=0;i<3;i++)lamp(b,[s*(3.42+1.91*i),26.46,26.58],.6)
+ }
+ b.put('box','solid',[0,32.4,18],[5.16,8,1.66],0x571c1b)
+ crest(b,0,34.4,20.98,1.32)
+}
 export function palace(b){
+ sanctuary(b)
  let levels=[[22,24.6,14.7,7.2,1],[31.8,18.6,9.3,5.1,1],[40.8,13.2,8.35,4.57,1],[49.5,8.1,12.8,5.67,1],[58.4,3,7,3.2,0]]
  for(let [z,y,w,d,on] of levels){
  let width=w+(on?6.6:3.3),front=z+d/2+2

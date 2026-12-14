@@ -165,6 +165,13 @@ export function hero(b){
  limb(b,[[0,55,0,1.54],[v.x*.72,v.y-6,v.z*.63,.95],[...v,.18]],8,9)
  for(let i=0;i<5;i++)plume(b,v.clone().add(circle(rnd(1,6),i*2.39,rnd(-1.93,3))),rnd(3.8,7.9),3.16,0x92aa41,1)
  }
+ for(let j=0;j<37;j++){
+ let q=V(rnd(-47,47),rnd(48,57),rnd(7,21)),end=q.clone().add(V(0,rnd(-3.2,-.61),0))
+ let a=V(q.x*.39,47,5)
+ limb(b,[[...a,1.12],[...q.clone().lerp(a,.42).add(V(0,1.56,-.14)),.55],[...q,.117]],8,12)
+ b.bar(q,end,.041,0x65472e)
+ lamp(b,end,rnd(.47,.87))
+ }
  srand(701);crown(b)
  for(let s of [-1,1]){
  for(let i=0;i<16;i++){

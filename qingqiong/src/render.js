@@ -181,10 +181,10 @@ void main(){
 const postVertex=`varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`
 const screen=core+`
 varying vec2 v;
-uniform sampler2D colors,depth,shade,original,originalZ,halo;
-uniform mat4 invVP,fromHero;
+uniform sampler2D colors,depth,shade,halo;
+uniform mat4 invVP;
 uniform vec2 texel;
-uniform float projectionMix,nearZ,farZ,haze,density,strength;
+uniform float nearZ,farZ,haze,density,strength;
 float meters(float z){return nearZ*farZ/(farZ+z*(nearZ-farZ));}
 float rand(vec2 a){return fract(52.982*fract(dot(a,vec2(.06711056,.00583715))));}
 vec3 point(vec2 uv,float z){vec4 p=invVP*vec4(uv*2.-1.,z*2.-1.,1.);return p.xyz/p.w;}
@@ -260,19 +260,6 @@ void main(){
  x=mix(x,vec3(dot(x,vec3(.26,.62,.12))),.077*(1.-moon));
  x=mix(x,x*vec3(.9,.985,1.12),.51*(1.-smoothstep(.09,.47,x.g)));
  x*=1.-.21*pow(length((v-.5)*1.35),2.35);
- if(projectionMix>.001){
- // Project high-frequency paint only onto surfaces visible from the survey camera.
- vec4 s=fromHero*vec4(world,1.);
- vec3 uvz=s.xyz/s.w*.5+.5;
- vec2 edge=min(uvz.xy,1.-uvz.xy);
- if(s.w>0.&&min(edge.x,edge.y)>0.){
- float witness=texture2D(originalZ,uvz.xy).r;
- float visible=mix(1.-smoothstep(.000016,.00013,abs(witness-uvz.z)),1.,smoothstep(.66,.95,projectionMix));
- vec3 art=texture2D(original,uvz.xy,-1.2).rgb;
- float edgeK=smoothstep(0.,.002,min(edge.x,edge.y));
- x=mix(x,art+light*.095+texture2D(halo,v).rgb*.095,visible*projectionMix*edgeK);
- }
- }
  gl_FragColor=vec4(x+(noise-.5)*.009,1.);
 }`
 const bloom=`varying vec2 v; uniform sampler2D src;uniform vec2 stepV; uniform float cutoff;
@@ -308,9 +295,7 @@ export async function createRenderer(canvas,world){
  renderer.info.autoReset=false
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(lens,1,.14,2600)
- const cam0=new T.PerspectiveCamera(lens,1280/546,.14,2600)
- cam0.position.copy(origin);cam0.rotation.x=tilt
- const shadows=mobile?2048:4096,shadow=target(shadows,shadows),initial=target(1280,546)
+ const shadows=mobile?2048:4096,shadow=target(shadows,shadows)
  const sunCam=new T.OrthographicCamera(-111,111,111,-111,.1,615)
  const rt=target(4,4,hdr),b1=target(4,4,hdr,false),b2=target(4,4,hdr,false)
  const lib={},mats={}
@@ -342,7 +327,7 @@ export async function createRenderer(canvas,world){
  let mat=new T.ShaderMaterial({...common,uniforms:{...u,albedo:entry(lib[k]||null),normMap:entry(lib[k+'N']||null)},defines,vertexShader:vertex,fragmentShader:frag,side:T.DoubleSide})
  mat.defaultAttributeValues={color:[1,1,1],uv:[0,0]};return mats[k]=mat
  }
- const pu={...u,colors:entry(rt.texture),depth:entry(rt.depthTexture),original:entry(lib.projection),originalZ:entry(initial.depthTexture),fromHero:entry(vp(cam0)),texel:entry(new T.Vector2()),invVP:entry(new T.Matrix4()),projectionMix:entry(0),nearZ:entry(.14),farZ:entry(2600),haze:entry(.35),density:entry(.0037),strength:entry(1),halo:entry(b2.texture)}
+ const pu={...u,colors:entry(rt.texture),depth:entry(rt.depthTexture),texel:entry(new T.Vector2()),invVP:entry(new T.Matrix4()),projectionMix:entry(0),nearZ:entry(.14),farZ:entry(2600),haze:entry(.35),density:entry(.0037),strength:entry(1),halo:entry(b2.texture)}
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({defines:{SAMPLES:mobile?8:18},vertexShader:postVertex,fragmentShader:screen,uniforms:pu,depthTest:false,depthWrite:false}))
  quad.frustumCulled=false
  const blur=new T.Mesh(quad.geometry,new T.ShaderMaterial({vertexShader:postVertex,fragmentShader:bloom,uniforms:{src:entry(null),stepV:entry(new T.Vector2()),cutoff:entry(.73)},depthTest:false,depthWrite:false}))
@@ -355,7 +340,7 @@ export async function createRenderer(canvas,world){
  renderer.setRenderTarget(shadow);renderer.render(scene,sunCam)
  u.shade.value=shadow.depthTexture;u.bake.value=false
  }
- function survey(){u.bake.value=true;renderer.setRenderTarget(initial);renderer.render(scene,cam0);u.bake.value=false}
+
  function resize(scale=1){
  let w=canvas.clientWidth,h=canvas.clientHeight
  let ratio=clamp(minDpr(w,h)*scale,.48,2)
@@ -367,10 +352,10 @@ export async function createRenderer(canvas,world){
  u.height.value=y;pu.texel.value.set(1/x,1/y)
  }
  function minDpr(w,h){return Math.min(Math.max(devicePixelRatio,mobile?1.1:1.23),Math.sqrt((mobile?1300000:3250000)/(w*h)))}
- function draw(time,night,proj){
+ function draw(time,night){
  renderer.info.reset()
  u.clockT.value=time;u.moon.value=night
- pu.projectionMix.value=proj
+
  pu.invVP.value.copy(vp(camera)).invert()
  pu.nearZ.value=camera.near;pu.farZ.value=camera.far
  renderer.setRenderTarget(rt);renderer.render(scene,camera)
@@ -381,5 +366,5 @@ export async function createRenderer(canvas,world){
  renderer.setRenderTarget(b2);renderer.render(blur,camera)
  renderer.setRenderTarget(null);renderer.render(quad,camera)
  }
- return {renderer,scene,camera,material,bake,survey,resize,draw,pu,u,mobile,shadowCenter,hdr}
+ return {renderer,scene,camera,material,bake,resize,draw,pu,u,mobile,shadowCenter,hdr}
 }
