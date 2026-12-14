@@ -142,8 +142,14 @@ export function cable(b,a,d,r,sag,c=0x695543,steps=12){
 export function clearGroup(o){o.traverse(a=>{if(a.userData.owned)a.geometry.dispose();if(a.isInstancedMesh)a.dispose()});o.removeFromParent()}
 // The hollow base is a quantised, watertight shell. Room reveals and the
 // rise of each covered stair share their vertices with the carved trunk.
+export function from64(data){
+ if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(data)
+ let str=atob(data),bytes=new Uint8Array(str.length)
+ for(let k=0;k<str.length;k++)bytes[k]=str.charCodeAt(k)
+ return bytes
+}
 export async function heartwood(data){
- const ab=await new Response(new Blob([Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const ab=await new Response(new Blob([from64(data)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  const [nv,nf]=new Uint32Array(ab,0,2),d=new Float32Array(ab,8,6),q=new Uint16Array(ab,32,3*nv)
  const p=new Float32Array(3*nv),c=new Float32Array(3*nv),st=new Float32Array(2*nv)
  const g=new T.BufferGeometry()
@@ -167,7 +173,7 @@ export async function heartwood(data){
  shapes.heartwood=g
 }
 export async function animal(data,key){
- const ab=await new Response(new Blob([Uint8Array.from(atob(data),ch=>ch.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const ab=await new Response(new Blob([from64(data)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  let [nv,nf]=new Uint32Array(ab,0,2),d=new Float32Array(ab,8,6),p=[],c=[],n=[]
  let q=new DataView(ab)
  for(let i=0;i<nv;i++)for(let j=0;j<3;j++){

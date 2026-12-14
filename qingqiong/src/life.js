@@ -2,7 +2,8 @@ import {T,V,Surface,PI,rnd,srand,sin,cos,rot,circle,pick,tone,ns,ss,abs,max,hypo
 import {plume,fern,broad} from './leaf.js'
 import {waterRange} from './basin.js'
 import {bigtree,floorY,ground} from './valley.js'
-export function understory(b){
+import {lanternPath} from './mantle.js'
+export function understory(b,regional=false){
  srand(6023)
  for(let i=0;i<454;i++){
  let p=circle(rnd(77,293),i*2.39996)
@@ -37,6 +38,7 @@ export function understory(b){
  let p=circle(rnd(238,316),i*2.4)
  bigtree(b,p.x,p.z,rnd(116,292),rnd(6,18),-12,0)
  }
+ lanternPath(b,ground,regional)
 }
 function wing(bird){
  const g=new Surface()
@@ -62,7 +64,7 @@ function blendWing(t,u,k){
  return spot||((u>.84&&u<.96&&Math.sin(32*t)>0)?0xe3ffca:(t<.13||t>.91||u>.87||u<.11||Math.sin(t*29+u*3)>.91)?0x112327:k?0x56ac64:0x62ecae)
 }
 const vert=`
-uniform float clockT,moon;
+uniform float clockT,moon,slice,wind,rain;
 varying vec3 C;
 void main(){
  vec3 p=position,home=instanceMatrix[3].xyz;
@@ -75,6 +77,8 @@ void main(){
  #else
  float flutter=sin(t*23.)*1.14+.34;
  vec3 offset=vec3(.79*sin(t*1.42),.4*sin(t*2.14)+.19*cos(t*4.1),.57*cos(t*1.42));
+ offset.x+=wind*.137*cos(t*2.421);
+ offset.y-=rain*1.157;
  float bearing=t*1.42-1.57;
  #endif
  p.y+=abs(p.x)*sin(flutter);
@@ -82,20 +86,20 @@ void main(){
  p.xz=mat2(cos(bearing),-sin(bearing),sin(bearing),cos(bearing))*p.xz;
  vec4 w=instanceMatrix*vec4(p,1.);
  w.xyz+=offset;
- gl_Position=projectionMatrix*viewMatrix*w;
+ gl_Position=w.y>slice?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;
  C=color*instanceColor*(.72+.31*cos(flutter))*(1.-.36*moon);
 }`
 const dustV=`
-uniform float clockT,moon,height;
+uniform float clockT,moon,height,slice,wind;
 varying vec3 C;
 void main(){
  vec3 p=position;
  float t=clockT*.41+position.z*4.;
- p+=vec3(1.54*sin(t),cos(t*1.78),sin(t*.88));
+ p+=vec3(1.54*wind*sin(t),cos(t*1.78),sin(t*.88));
  vec3 anchor=cameraPosition;
  p=anchor+mod(p-anchor+vec3(33.,17.,33.),vec3(66.,34.,66.))-vec3(33.,17.,33.);
  vec4 q=viewMatrix*vec4(p,1.);
- gl_Position=projectionMatrix*q;
+ gl_Position=p.y>slice?vec4(2.,2.,2.,1.):projectionMatrix*q;
  float flick=.56+.44*sin(t*6.);
  float fade=smoothstep(2.,6.,-q.z)*(1.-smoothstep(13.,29.,length(q.xyz)));
  C=color*flick*fade*(.56+moon*1.48);
@@ -105,15 +109,18 @@ export function life(app){
  srand(76137)
  for(let bird of [false]){
  const shader=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:app.u,defines:bird?{BIRD:1}:{},vertexShader:vert,fragmentShader:'varying vec3 C;void main(){gl_FragColor=vec4(C,1.);}'})
- let n=bird?43:78,o=new T.InstancedMesh(wing(bird),shader,n)
+ let n=bird?43:93,o=new T.InstancedMesh(wing(bird),shader,n)
  for(let i=0;i<n;i++){
  let x=rnd(-17,17),z=rnd(64,121),y=rnd(.62,7)
  if(i<18){x=rnd(3.1,7.9);z=rnd(109,119);y=rnd(2.6,5.31)}
  if(i>=18&&i<27){x=rnd(-9,-4);z=rnd(112,121);y=rnd(3,8)}
+ if(i>=78&&i<85){x=rnd(-6.02,-5.246);z=rnd(120.32,122.49);y=rnd(5.6,6.3)}
+ if(i>=85&&i<89){x=rnd(-6.41,-4.77);z=rnd(115.57,117.99);y=rnd(2.2,3.02)}
+ if(i>=89){x=rnd(5.77,8.19);z=rnd(112.3,116.51);y=rnd(3.42,4.93)}
  if(bird){x=rnd(-52,52);y=rnd(31,68);z=rnd(16,44)}
- let size=bird?rnd(.22,.57):rnd(.052,.177)
+ let size=bird?rnd(.22,.57):i>=78?rnd(.108,.228):rnd(.052,.177)
  o.setMatrixAt(i,new T.Matrix4().makeScale(size,size,size).setPosition(x,y,z))
- o.setColorAt(i,new T.Color(bird?0x987753:pick([0xffffff,0xccfebb,0x5befff,0x9ecfff])))
+ o.setColorAt(i,new T.Color(i>=78?pick([0x729647,0xaaba83,0x719b5a,0xb8b877]):bird?0x987753:pick([0xffffff,0xccfebb,0x5befff,0x9ecfff])))
  }
  o.frustumCulled=false;app.scene.add(o)
  }

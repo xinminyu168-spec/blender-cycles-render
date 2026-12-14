@@ -6,6 +6,7 @@ import {valley,floorY} from './valley.js'
 import {life,understory} from './life.js'
 import {ambience} from './sound.js'
 import {buildWorld} from './world.js'
+import {freight} from './loadbay.js'
 import {residents} from './inhabitants.js'
 import {walkways,homes} from './dwell.js'
 import {birds} from './wings.js'
@@ -15,6 +16,9 @@ import {waterRange,tide} from './basin.js'
 import {seasons} from './weather.js'
 import {panorama} from './orbit.js'
 import {reference} from './reference.js'
+import {createDetail} from './detail.js'
+import {comparison} from './compare.js'
+import {ascent} from './ascent.js'
 const $=id=>document.getElementById(id),canvas=$('view'),body=document.body,world=body.dataset.world==='1'
 const html=(id,value)=>$(id).innerHTML=value
 const icon=(key,label='')=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'+label
@@ -27,7 +31,7 @@ function note(text,dt=2300){
 }
 const mainSpots=[
  ['青穹殿','幽谷层','母树全景',[0,1.82,132],[0,34.028,0],lens,[1.4,3.23,110],[0,29.6,2]],
- ['鹿鸣坡','幽谷层','青鬃鹿与云纹豹',[3.45,2.72,119.2],[7.55,2.49,114],34,[4.28,3.12,119.87],[7.5,2.66,114]],
+ ['鹿鸣坡','幽谷层','青鬃鹿与云纹豹',[3.45,2.72,119.2],[7.893,2.52,114],34,[4.28,3.12,119.87],[7.84,2.665,114]],
  ['万兽盟约','藤城层','青穹殿近景',[-4,14.12,91.85],[0,17,34],35,[6.53,17.96,86.23],[0,17.5,32]],
  ['西枝悬居','藤城层','屋底与承重索',[-41,21.2,46.17],[-49,30.18,12],40,[-51,26.79,35.7],[-50,30.1,12]],
  ['东枝藤桥','藤城层','萤火灯与栈道',[43.1,19.89,55.61],[44.47,29.23,10.6],43,[49.55,24.69,38.82],[51.51,29.326,13.1]],
@@ -53,12 +57,18 @@ async function run(){
  let b=new Batch(scene,material,build.name);build(b,world);groups.push(b.finish());await nextFrame()
  }
  homes.slice(0,11).forEach(({p,d},i)=>app.u.porches.value[i].copy(p).add(V(0,1.586,d*.219)))
- const pond=fen(app),currents=watershed(app),wingbeat=birds(app),townfolk=residents(app)
- app.resize();app.bake();life(app)
+ const pond=fen(app),currents=watershed(app),wingbeat=birds(app),townfolk=residents(app),cranes=freight(app)
+ const adaptive=createDetail(groups)
+ app.resize();life(app)
+ $('progress').textContent='正在编译光照与水面着色器'
+ await nextFrame();await app.precompile()
+ $('progress').textContent='正在计算林间日影'
+ await nextFrame();app.bake()
  let region=null
  if(world)region=await buildWorld(app,groups)
  const spots=region?.spots||mainSpots
  let n=0,fps=0,start=performance.now(),last=0,clock=0,idx=0,night=0,targetNight=0,sound=null
+ let trek=false,miles=0,pace=1,rest=false
  let scale=1,tour=false,tourTime=0,transition=0,pending=null,quality='自动',capture=false
  let activeKeys=new Set(),pointers=new Map(),stick=V(),vel=V(),dolly=0,autoScale=1,slow=0
  let yaw=0,pitch=tilt,goalYaw=yaw,goalPitch=pitch,baseFov=lens
@@ -69,10 +79,12 @@ async function run(){
  const a=camera.aspect
  let f=baseFov
  {
- if(!idx&&!world&&!orbit.active)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
+ if(body.classList.contains('paint'))f=lens
+ else if(!idx&&!world&&!orbit.active)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
  else if(a<1.56)f=clamp(f*Math.pow(1.56/a,.39),f,79)
  }
  camera.fov=f;camera.updateProjectionMatrix()
+ if(body.classList.contains('paint'))compare.update()
  }
  function look(p,q){
  camera.position.copy(p);camera.lookAt(q);camera.rotation.reorder('YXZ')
@@ -110,11 +122,60 @@ async function run(){
  }
  function stop(){
  if(tour){tour=false;label()}
+ if(trek){
+ trek=false;body.classList.remove('tracing');$('journey').hidden=true;$('browse').hidden=false
+ $('enter').setAttribute('aria-pressed','false');$('enter').querySelector('span').textContent='入殿'
+ const name=$('name').textContent
+ label();$('area').textContent='青穹殿';$('number').textContent='自由飞行';$('name').textContent=name
+ }
  
  }
  function jump(i,instant=false){stop();cut(i,instant)}
- const art=reference()
+ function trace(dt,force=false){
+ if(!trek||rest&&!force)return
+ let d=ascent.distance
+ miles=min(d,miles+dt*pace*ascent.speed(miles))
+ let {p,q,place:stage,fov}=ascent.pose(miles,reduced)
+ look(p,q);baseFov=fov
+ camera.fov=camera.aspect<1.2?min(fov+11,80):fov;camera.updateProjectionMatrix()
+ $('trail').value=1000*miles/d
+ let meter=Math.round(miles)+' / '+Math.round(d)+' m'
+ if($('number').textContent!==meter)$('number').textContent=meter
+ if($('name').textContent!==stage)$('name').textContent=stage
+ if(miles===d&&!rest){pauseHere(true);note('已到青穹正殿　·　拖动环顾或自由飞行')}
+ }
+ function pauseHere(pause){
+ rest=pause
+ set('march',rest?'play':'pause',rest?miles>=ascent.distance?'重新入殿':'继续步行':'暂停步行')
+ }
+ function enter(){
+ if(trek){stop();return}
+ stop();hideHint()
+ let begin=()=>{
+ $('notice').style.opacity=0;place(world?1:9);trek=true;body.classList.add('tracing')
+ $('journey').hidden=false;$('browse').hidden=true
+ $('enter').setAttribute('aria-pressed','true');$('enter').querySelector('span').textContent='离开'
+ $('area').textContent='沿阶入殿'
+ miles=0;pauseHere(reduced);trace(0,true)
+ }
+ if(reduced){pending=null;transition=0;$('veil').style.opacity=0;begin()}
+ else{pending=begin;transition=1}
+ }
+ $('enter').onclick=enter
+ $('leave').onclick=stop
+ $('march').onclick=()=>{if(miles===ascent.distance)miles=0;pauseHere(!rest)}
+ $('pace').onclick=()=>{pace=pace===1?1.5:pace===1.5?2:pace===2?.65:1;$('pace').textContent=pace+'×'}
+ $('trail').oninput=()=>{miles=Number($('trail').value)*ascent.distance/1000;trace(0,true)}
+ const compare=world?null:comparison(app,()=>{
+ activeKeys.clear();pointers.clear()
+ jump(0,true)
+ light(false);night=0
+ if(climate.current!==0)climate.choose(0)
+ $('notice').style.opacity='0'
+ },()=>{resize();hideHint()},()=>app.resize(scale))
+ const art=reference(compare)
  function patrol(){
+ if(trek){$('march').click();return}
  if(tour){stop();return}
  
  tour=true;cut(idx);label()
@@ -148,7 +209,7 @@ async function run(){
  if(region)region.bindMap(p=>{pending=()=>{place(0);region.moveTo(p,camera);look(camera.position.clone(),p);$('name').textContent='林海漫游';$('number').textContent='10 km²'};transition=1;$('drawer').close()})
  }
  function help(){
- openPanel('林间行记','<strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠。按 X 剖开母树，点选楼层或拖动高度，查看四间殿室、东侧小屋和树腹内梯。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'殿室按 3 米一层设计，层间保留树体和承重空间。内部格局与背面按画面推定。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
+ openPanel('林间行记','<strong>沿阶入殿</strong><p>按 J 从树根石阶走进门厅，沿树腹楼梯上到正殿。空格暂停，拖动进度条可回看，点速度切换快慢。拖动画面或用方向键 W A S D 接管镜头。</p><strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠。按 X 剖开母树，点选楼层或拖动高度，查看四间殿室、东侧小屋和树腹内梯。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'殿室按 3 米一层设计，层间保留树体和承重空间。内部格局与背面按画面推定。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。按 C 拖动对照原画与实时画面。可选正殿、门厅、东西枝或鹿鸣坡放大。高清原画支持双击和双指缩放。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
  for(let b of document.querySelectorAll('.options button'))b.onclick=()=>{
  quality=b.textContent;scale=quality==='流畅'?.65:quality==='精细'?1.32:autoScale
  resize()
@@ -179,15 +240,17 @@ async function run(){
  window.addEventListener('resize',resize)
  window.addEventListener('blur',()=>{activeKeys.clear();pointers.clear();stick.set(0,0,0)})
  document.addEventListener('keydown',e=>{
- if($('drawer').open||document.getElementById('reference').open||e.ctrlKey||e.altKey||e.metaKey)return
+ if(compare?.on()||$('drawer').open||document.getElementById('reference').open||e.ctrlKey||e.altKey||e.metaKey)return
  let k=e.code
- if(e.target.id==='sectionY'&&k.startsWith('Arrow'))return
+ if(['sectionY','trail'].includes(e.target.id)&&k.startsWith('Arrow'))return
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault()
  if(e.repeat)return
  if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ'].includes(k)){stop();hideHint()}
  activeKeys.add(k)
  if(k==='Space')patrol()
+ if(k==='KeyC')compare?.show()
  if(k==='KeyG')god()
+ if(k==='KeyJ')enter()
  if(k==='KeyX'){if(!orbit.active)god();orbit.inspect(!orbit.section)}
  if(k==='KeyT')climate.open()
  if(k==='KeyH')hideUI()
@@ -297,15 +360,16 @@ async function run(){
  if(transition<=.5&&pending){pending();pending=null}
  $('veil').style.opacity=String(ss(0,.43,.5-abs(transition-.5)))
  }
- if(tour)show(dt);else fly(dt)
+ if(!compare?.on()){if(trek)trace(dt);else if(tour)show(dt);else fly(dt)}
  night=mix(night,targetNight,1-Math.exp(-dt*2.5))
  if(region)region.update(camera.position,dt,night)
  pond(clock,camera.position);currents(clock,camera.position)
  wingbeat(clock,camera.position)
- townfolk(clock,camera.position)
+ townfolk(clock,camera.position);cranes(clock,camera.position)
  let thunder=climate.tick(dt,clock)
  sound?.tick(night,app.u.rain.value,app.u.wind.value,thunder,camera.position)
  if(document.getElementById('reference').open){start=t;n=0;return}
+ adaptive(camera.position,camera.fov,canvas.height,camera.view?.enabled?camera.view.fullWidth/camera.view.width:1)
  app.draw(clock,night)
  if(capture){
  capture=false
@@ -333,10 +397,10 @@ async function run(){
  look(V(...p),V(...q));camera.fov=f;camera.updateProjectionMatrix()
  tick(last+dt*1000)
  }
- window.qa={walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
+ window.qa={ascent,walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
  $('loader').style.opacity=0
- setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
+ setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active&&!trek)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
 }
 run().catch(e=>{console.error(e.stack);$('progress').textContent='无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。'})

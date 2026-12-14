@@ -1,5 +1,8 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,floor} from './mesh.js'
 import {plume,sapling,fern,broad} from './leaf.js'
+import {highFork} from './highfork.js'
+import {shapeCrown} from './crownform.js'
+import {lofts} from './loadbay.js'
 import {cambium,outbuildings} from './aging.js'
 import {heart} from './heart.js'
 import {lamp,pendant,bridge,deck,hall,roof} from './city.js'
@@ -139,6 +142,7 @@ function branchTown(b,s){
  footway(b,hinge.clone().add(V((west?-1.91:-1.176)*s,0,.29)),land,1.39,.146)
  for(let i=0;i<8;i++)vine(b,hinge.clone().add(V(s*rnd(-1.44,1.44),-.12,1.64)),rnd(1.14,4),.039,1)
  outbuildings(b,s,rings,houses)
+ lofts(b,houses)
  srand(s<0?32917:903752)
   for(let j=0;j<180;j++){
  let R=rings[Math.floor(rnd(4,114))],p=R.p.clone().add(V(0,-R.r*.64,rnd(-.73,.73)*R.r))
@@ -236,10 +240,12 @@ function crown(b){
  for(let i=0;i<73;i++){
  let ang=i*2.399,r=43*Math.sqrt((i+.77)/73)
  let x=cos(ang)*r,z=sin(ang)*r*.59+1
- let y=69.13-.0051*x*x-.204*z+rnd(-1.47,1.98)
+ let y=67.87-.0053*x*x-.226*z+rnd(-1.47,1.78)
  let start=V(x*.24,54+rnd(1,5),z*.344-3),m=V(x*.69,y-4.74,z*.633)
  let q=V(x,y,z)
- limb(b,[[...start,1.42],[...m,.83],[...q,.117]],7,8)
+ let elbow=start.clone().lerp(m,.436).add(V(1.13*sin(ang*7),-.891,1.64*cos(ang*11)))
+ let far=m.clone().lerp(q,.55).add(V(.32*cos(ang),-.49,.361*sin(3.7*ang)))
+ limb(b,[[...start,1.42],[...elbow,1.26],[...m,.83],[...far,.332],[...q,.117]],8,13)
  for(let j=0;j<6;j++){
  let tip=q.clone().add(circle(rnd(2.1,5.91),j*2.4,rnd(-1.38,2.63)))
  let c=pick([0x8da443,0x7c9f36,0x849f42,0x69902d,0x88a843])
@@ -316,10 +322,10 @@ export function hero(b){
  }
  srand(701);crown(b)
  for(let s of [-1,1]){
- for(let j=0;j<41;j++){
- let x=s*rnd(18,48),z=rnd(4.19,19.6),h=58.9+.00186*x*x+rnd(-3.2,1.27)
- let q=V(x,h,z),start=V(x*.57,54-.46*cos(x*.224),9)
- limb(b,[[...start,.674],[x*.866,h-.87,z-.71,.321],[...q,.076]],7,9,.23)
+ for(let j=0;j<18;j++){
+ let x=s*rnd(16,47),z=rnd(4.19,19.6),h=58.9+.00186*x*x+rnd(-3.2,1.27)
+ let q=V(x,h,z),start=V(s*(9.34+sin(3.714*j)),51.72+.786*cos(j*1.6),4.67)
+ limb(b,[[...start,.724],[x*.562,53.72+1.222*sin(4.67*j),z*.643,.532],[x*.798,h-2.179,z-.824,.298],[...q,.076]],7,14,.23)
  for(let u=0;u<5;u++){
  let v=q.clone().add(circle(rnd(.21,2.21),u*2.4,rnd(-1.09,1.24)))
  plume(b,v,rnd(2,4.73),rnd(2.1,3.9),pick([0x718936,0x779240,0x89a343,0x75943d]),0)
@@ -340,6 +346,66 @@ export function hero(b){
  vine(b,p,rnd(1.71,5.1),.033)
  }
  }
-  branchTown(b,-1);branchTown(b,1)
+ twinCrown(b)
+ shapeCrown(b)
+ branchTown(b,-1);branchTown(b,1)
  heart(b);cambium(b)
+ highFork(b)
+}
+
+// The leading shoots are arranged by branch, so each patch of sunlit
+// foliage has a wood path all the way back into the two parent leaders.
+function twinCrown(b){
+ srand(739141)
+ const colors=[0x668833,0x72993b,0x889d44,0x829b3c,0x5f7e3a]
+ function crownlet(b,axis,span,h,side,depth=1){
+ const p=axis[0],v=axis[axis.length-1]
+ let branch=limb(b,axis,depth?12:8,depth?17:12,.209)
+ const tint=pick(colors)
+ for(let i=0;i<(depth?12:7);i++){
+ let t=(i+rnd(.024,.969))/(depth?12:7),q=branch[floor((.41+.56*t)*(branch.length-1))].p
+ let phi=i*2.399+side
+ let end=V(...v).add(circle(span*rnd(.29,1.14),phi,h*rnd(-.592,.456)))
+ end.y+=.715*sin(phi*3.273)
+ let e=q.clone().lerp(end,.51).add(V(rnd(-.78,.471),rnd(-.41,.19),rnd(-.941,.514)))
+ let r=span*rnd(.018,.053)
+ limb(b,[[...q,r],[...e,.746*r],[...end,r*.144]],6,7,.19)
+ plume(b,end,rnd(.49,.91)*span,rnd(.478,.943)*h,tone(tint,rnd(.71,1.124)),0)
+ if(i%2){
+ let leaf=e.clone().add(circle(span*rnd(.141,.52),phi+.82,rnd(.113,h*.69)))
+ b.bar(e,leaf,.211*r,0x614531,'bark','cone')
+ plume(b,leaf,span*.46,h*.546,tone(tint,rnd(.81,1.26)),0)
+ }
+ }
+ }
+ // Unequal tufts spill down the broad arch. Upturned broken branches
+ // immediately underneath retain distinct patches of sky.
+ for(let k=0;k<29;k++){
+ let f=(k+.45)/29,x=-46.+f*92.67+rnd(-.64,.864)
+ let s=x<0?-1:1, a=abs(x)/46
+ let z=rnd(19.14,25.641)-a*a*7.713
+ let y=67.43-.532*(z-20.71)-a*a*10.594-1.238*(1.-ss(.3,.62,a))+1.321*sin(12.36*f)+rnd(-.671,.814)
+ let axis=[[x*.36,52.93,4.16,2.196],[x*.59+sin(f*27.78),54.97,10.23,1.312],[x*.746,56.81+1.302*cos(f*43.32),14.61,.857],[x+1.11*sin(k*2.61)-s*1.74,y-3.613,z-1.72,.478],[x,y,z,.114]]
+ crownlet(b,axis,rnd(3.861,5.461),rnd(2.883,4.238),s)
+ }
+ for(let s of [-1,1]){
+ for(let i=0;i<4;i++){
+ let h=rnd(52.77,56.63),x=s*rnd(23.746,42.718),z=rnd(6.27,19.43)
+ let sx=s*(8.1+i*.946),sw=1.334*cos(i*1.77)
+ crownlet(b,[[sx,48.98+i*.731,3.14,1.03],[x*.619,51.197+sw,6.913,.731],[x*.791,h-1.764,z-2.221,.467],[x,h,z,.164]],rnd(2.22,4.51),rnd(1.77,3.132),s,0)
+ if(i%2)vine(b,V(sx,49.18,3.17),rnd(2.55,5.96),.041)
+ }
+ for(let i=0;i<6;i++){
+ let r=rnd(13.56,27.743),z=rnd(9.3,19.3),y=rnd(89.4,99.57)
+ let curve=[[s*4,74.2,-2.,4.87],[s*12.3,82.8,5.1,2.982],[s*r*.91,y-5,z*.76,1.561],[s*r,y,z,.612]]
+ let arm=limb(b,curve,12,22)
+ for(let j=0;j<18;j++){
+ let stem=arm[9+j%13].p
+ let v=stem.clone().add(circle(rnd(4.31,13.71),j*2.399,rnd(2.1,7.39)))
+ let m=stem.clone().lerp(v,.58);m.y-=1.73
+ limb(b,[[...stem,.911],[...m,.561],[...v,.16]],6,6,.15)
+ plume(b,v,rnd(6.44,11.18),rnd(4.3,7.612),tone(pick(colors),.734),0)
+ }
+ }
+ }
 }

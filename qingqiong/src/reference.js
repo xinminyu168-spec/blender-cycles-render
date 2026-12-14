@@ -1,9 +1,9 @@
 // Keep the original JPEG in the DOM to preserve source samples beyond the
 // maximum texture size / dynamic resolution of the real-time canvas.
-export function reference(){
+export function reference(compare){
  const dialog=document.createElement('dialog')
  dialog.id='reference'
- dialog.innerHTML='<div class="artglass"><img draggable="false" decoding="async" alt="青穹殿高清原画"></div><div class="refHead"><span>高清原画　<small>6752 × 2880</small></span><button class="exit" aria-label="返回三维场景"><svg><use href="#close"/></svg></button></div><div class="refTools"><button data-scale="fit">适应屏幕</button><button data-scale="minus" aria-label="缩小">−</button><output>载入中</output><button data-scale="plus" aria-label="放大">＋</button><button data-scale="full" title="按屏幕物理像素显示">1 : 1</button></div><div class="refMsg">正在载入高清原画…</div>'
+ dialog.innerHTML='<div class="artglass"><img draggable="false" decoding="async" alt="青穹殿高清原画"></div><div class="refHead"><span>高清原画　<small>6752 × 2880</small></span><button class="refCompare"><svg><use href="#focus"/></svg>同机位对照</button><button class="exit" aria-label="返回三维场景"><svg><use href="#close"/></svg></button></div><div class="refTools"><button data-scale="fit">适应屏幕</button><button data-scale="minus" aria-label="缩小">−</button><output>载入中</output><button data-scale="plus" aria-label="放大">＋</button><button data-scale="full" title="按屏幕物理像素显示">1 : 1</button></div><div class="refMsg">正在载入高清原画…</div>'
  document.body.appendChild(dialog)
  const q=s=>dialog.querySelector(s),img=q('img'),stage=q('.artglass'),hint=q('.refMsg'),out=q('output')
  let zoom=1,x=0,y=0,fit=1,pointers=new Map(),ready=false
@@ -30,6 +30,7 @@ export function reference(){
  zoom=z;draw()
  }
  q('.exit').onclick=()=>dialog.close()
+ q('.refCompare').onclick=()=>compare.show()
  for(let b of dialog.querySelectorAll('[data-scale]'))b.onclick=()=>{let k=b.dataset.scale;if(k==='fit')reset();else scale(k==='full'?1/devicePixelRatio:zoom*(k==='plus'?1.51:1/1.51))}
  stage.addEventListener('wheel',e=>{e.preventDefault();scale(zoom*Math.exp(-e.deltaY*.0016),e.clientX,e.clientY)},{passive:false})
  stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])}

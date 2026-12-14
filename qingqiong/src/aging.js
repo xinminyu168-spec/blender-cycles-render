@@ -193,7 +193,7 @@ export function outbuildings(b,s,rings,houses){
  let calc=(u,t)=>{
  let a=tau*u,r=4.362*(1.06-(j+t*.99)*.259)
  let p=base.clone().add(V(1.078*r*cos(a),.711*(j+t)-.239*(1-t)+.038*sin(41*a),.81*r*sin(a)))
- p.y+=.25*sin(a*2.+.6)-.67*cos(a)
+ p.y+=.25*sin(a*2.+.6)+.627*cos(a)
  return p
  }
  surf.grid(132,4,(u,v)=>surf.add(calc(u,v),tone(0xffde85,rnd(.782,1.369)),u*13,v*.69))

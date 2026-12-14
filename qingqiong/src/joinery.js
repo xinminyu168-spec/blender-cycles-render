@@ -2,6 +2,7 @@ import {V,T,up,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,
 import {lamp,crest} from './city.js'
 import {garden,creeper,vessel,banner,oldRoof} from './dwell.js'
 import {plume,sapling,fern,flowers,broad} from './leaf.js'
+import {arcade,star} from './finery.js'
 const sides=[-1,1],dark=0x442e26,red=0x8c422f,oxide=0x9b5436,old=0x9a744a,metal=0xc7934e
 const add=(p,x,y,z)=>V(x,y,z).add(p)
 const stick=(b,a,q,w=.051,c=old,m='timber')=>b.bar(a,q,w,c,m,'pole')
@@ -110,9 +111,9 @@ export function facade(b,l,i){
  panel(b,q(x,[.418,2.303,2.827][k],.212),span,.043,.09,0xb97d4e,'bronze')
  }
  if(lower){
- let p=q(s*2.146,1.235,.193)
+ let p=q(s*2.146,1.117,.193)
  for(let r of [1.49,2.827])panel(b,q(s*r,1.267,.154),.081,1.569,.144,0x73402e,'timber')
- tracery(b,p,.547)
+ tracery(b,p,.485)
  panel(b,add(p,0,-.686,0),1.47,.124,.499,old,'timber')
  let a=q(s*4.023,1.129,.183)
  panel(b,a,1.112,1.43,.106,0x372623,'weft')
@@ -127,12 +128,12 @@ export function facade(b,l,i){
  // A bank of separate shaded panes catches light from occupied rooms.
  let x0=D+.583,dx=(w-.587-x0)/(high?5:3)
  for(let j=0;j<(high?5:3);j++){
- let x=s*(x0+dx*(j+.5)),tone=high?pick([0xc85733,0xaa3526,0xc66532,0x993e2b]):0x7a432e
+ let x=s*(x0+dx*(j+.5)),tone=high?pick([0xa24c36,0x983626,0x995130,0x773d21]):0x7a432e
  panel(b,q(x,1.397,.201),dx-.112,1.395,.042,tone,high?'paper':'weft')
  for(let a of [-.444,-.171,.18,.445])panel(b,q(x+dx*a,1.397,.25),.04,1.618,.085,0x592922,'timber')
  for(let h of [.657,.852,1.741,2.07])panel(b,q(x,h,.261),dx+.048,.067,.121,0x834327,'timber')
  if(high||j%2===1)for(let k of [-1,1])panel(b,q(x+.109*k,1.328,.281),.047,.739,.041,0x713a27,'timber',.409*k)
- if(high&&j%2===0)lamp(b,q(x,1.874,.521),.359)
+ if(high&&j%2===0)lamp(b,q(x,1.724,.521),.256)
  }
  }
  // Milled roots on both sides of the door merge into old branch knees.
@@ -152,17 +153,17 @@ export function facade(b,l,i){
 // Each lintel follows a measured silhouette. The roof, soffit, gable
 // infill and projecting flashings use the same two-variable surface.
 function eave(b,l,i){
- let R=l.over
+ let R=i===3?9.862:l.over
  const [front,base,bow,rise,depth,fin,green]=[
- [53.18,3.168,1.276,2.948,7.919,.396,0x5b4b3e],
+ [53.18,3.356,1.276,2.761,7.919,.312,0x494237],
  [43.49,2.744,1.137,1.26,4.27,.381,0x534530],
  [39.71,2.313,1.029,2.1,6.42,.347,0x464434],
- [27.87,3.143,6.01,3.18,6.32,-.449,0x576151]
+ [27.87,3.613,6.01,2.812,6.32,-.231,0x56644d]
  ][i]
  const lower=i===0,high=i===3
  const at=(u,t=0)=>{
  let k=abs(u),f=k**3.76
- let peak=(i===0?.926*Math.exp(-k*k*41):i===1?.163*Math.exp(-k*k*7.6):i===2?.935*Math.exp(-k*k*6.91):1.96*Math.exp(-k*k*6.91))
+ let peak=(i===0?.793*Math.exp(-k*k*48):i===1?.163*Math.exp(-k*k*7.6):i===2?.935*Math.exp(-k*k*6.91):1.48*Math.exp(-k*k*10.76))
  let corner=fin*f**1.53
  let load=(i===0?.363:i===2?.938:.76)*Math.exp(-k*k*(i===0?9:6.53))*sin(t*PI*.77)*t**1.27
  let y=l.y+base+peak*(1.-t*(i===0?.859:.45))+corner+rise*t**1.717+load+.036*cos(6.94*u+.77*t)-.085*sin(PI*k)
@@ -170,6 +171,7 @@ function eave(b,l,i){
  let z=front-bow*(.67*k*k+.33*f)-depth*t+.143*(1.-k)*cos(4.52*t)
  return V(x,y,z)
  }
+ thresholdTrim(b,l,i,at)
  let n=2*ceil(R/.196),rows=26
  for(let layer of [0,1]){
  let surf=b.surf(layer?'timber':'tile')
@@ -290,7 +292,7 @@ function eave(b,l,i){
  lamp(b,q,i===0?.3:.338)
  if(lower||i===2||high){
  let a=at(s*(high?.493:.761)),p=add(a,0,high?-.979:-.91,-.071)
- stick(b,a,p,.019,old,'bronze');lamp(b,p,high?.49:.326)
+ stick(b,a,p,.019,old,'bronze');lamp(b,p,high?.324:.258)
  }
  if(high||lower){
  // The ridgeline rolls toward the protective central emblem.
@@ -298,7 +300,7 @@ function eave(b,l,i){
  let pts=[]
  for(let k=0;k<=14;k++){
  let t=k/14,m=at(s*(high?.713:.551)*t)
- let y=m.y-.137-.125*j-(high?.452:.096)*sin(t*PI*1.31)
+ let y=m.y-.175-.114*j-(high?.219:.059)*sin(t*PI*1.31)
  pts.push([m.x,y,m.z+.065+.068*cos(j*2.871),.069+(.102-.02*j)*sin(t*PI)])
  }
  rail(b,pts,j===1?metal:j===2?0xb0482d:0x6e3225,j===1?'bronze':'timber',7,25)
@@ -323,15 +325,16 @@ function eave(b,l,i){
  rail(b,path.map(([x,y],j)=>[A.x+x*s,A.y+y,A.z-.187-.27*j,.059+.031*sin(j*.499)]),0x946343,'bronze',6,24)
  }
  if(high){
- const c=V(0,l.y+2.459,27.847)
- crest(b,0,c.y,c.z,1.115)
+ const c=V(0,l.y+2.21,27.847)
+ crest(b,0,c.y,c.z,1.073)
  for(let s of sides){
  let m=V(s*1.27,l.y+.078,27.169)
  stick(b,m,add(m,0,3.64,0),.166,0x894022)
  let qs=[[.06,-1.311],[1.108,-.914],[1.525,.146],[1.76,1.031],[2.812,1.595],[3.604,1.462]]
  for(let j=0;j<3;j++)rail(b,qs.map(([x,y],k)=>[c.x+s*(x+.057*j),c.y+y+.065*j,c.z-.14*k+.103+j*.134,.138-.027*j]),[0x813927,0xb37b46,0x683120][j],j===1?'bronze':'timber',7,19)
- let v=V(s*3.62,l.y+2.096,26.998)
- lamp(b,v,.407)
+ let v=V(s*3.69,l.y+1.428,26.998)
+ stick(b,add(v,0,1.864,0),v,.023,old,'rope')
+ lamp(b,v,.291)
  }
  }
 }
@@ -352,13 +355,14 @@ function spire(b,point){
  surf.grid(24,39,(u,t)=>{
  let p=at((u*2-1)*(j?.748:1),t*(j?.91:1))
  p.z+=j*.111
- let col=j?0x471c22:0x362823
+ let col=j?0x351922:0x313026
  surf.add(p,tone(col,.699+.231*cos(21.873*u)),p.x*.68,p.y*.456)
  })
  }
  let center=at(0,.387)
  roundel(b,add(center,0,0,.732),1.08,0x734e33,'bronze',.81)
  roundel(b,add(center,0,0,1.169),.917,0x631e23,'weft',.19)
+ star(b,add(center,0,0,1.279),.594,0x743021)
  for(let s of sides){
  for(let j=0;j<6;j++){
  let path=[]
@@ -370,20 +374,15 @@ function spire(b,point){
  }
  rail(b,path,[0x895a3c,0xb88043,0x5e5e3a,0x684331,0xc99657,0x782a22][j],j===0?'bark':j%3===1?'bronze':'timber',j===0?10:7,49)
  }
- for(let j=0;j<3;j++){
- let pts=[]
- for(let t of [0,.17,.32,.64,.89,1]){
- let p=at(s,.176+j*.093+.121*t)
- p.x+=s*t*(1.382+.86*j)
- p.z+=.177*cos(5.086*t)-.591*t
- pts.push([...p,.106*(1.21-t)])
+ // Fine twining ivy runs close against the wooden fillet.
+ let fillet=[]
+ for(let i=0;i<=32;i++){
+ let t=(i+.03)/32.3
+ let p=at(s*(1.263+.061*cos(23*t)),t);p.z+=.24
+ fillet.push([...p,.047*(1.-.76*t)])
  }
- rail(b,pts,0x9b7643,'bronze',7,16)
- let a=V(...pts[3]),d=V(...pts[5])
- let m=a.clone().lerp(d,.61);m.y+=.34
- rail(b,[[...a,.061],[...m,.183],[...d,.013]],0x96876a,'bronze',7,12)
- }
- for(let i=0;i<4;i++){
+ rail(b,fillet,0x756939,'bark',5,39)
+  for(let i=0;i<4;i++){
  let path=[]
  for(let [x,t] of [[0,0],[.242,.021],[.36,.047],[.11,.064],[0,.082]]){
  let p=at(0,.438+i*.066+t)
@@ -402,6 +401,7 @@ export function canopies(b,levels,point){
  srand(739413)
  for(let [i,l] of levels.entries())eave(b,l,i)
  spire(b,point)
+ arcade(b,point)
 }
 // A small, lopsided east lodge and the approach to the west garden.
 export function sideShrine(b,point,guard,flight){
@@ -486,32 +486,109 @@ export function sideShrine(b,point,guard,flight){
  let p=q(2.814+j*.36,0,.423-.224*j)
  vessel(b,p,.529-j*.076,.184,0x9d7943,true)
  }
- // Timber suspended beneath the west path. Seats look across the valley.
- let atW=t=>V(-4.61-14.91*t,12.213+1.163*t,42.46-6.793*t)
- for(let j=0;j<58;j++){
- let t=(j+.5)/58,p=atW(t)
- b.box(p,[.289,.149,2.641],tone(0xbf9063,rnd(.633,1.02)),rot(0,-.423,-.069),'panel')
- if(j%4===1){
- let a=add(p,-.52,.04,1.009),c=add(p,.711,-1.871,-1.232)
- stick(b,a,c,.134);stick(b,c,add(p,.56,-.071,-1.062),.111)
- if(j<54)guard(b,a,add(atW(t+4/58),-.52,.04,1.009),.746,1.38,0)
+
+}
+
+// Ridge carvings are seated in the cover tiles. The stepped finial of the
+// lower porch ends in front of the next sill, without crossing its entrance.
+function thresholdTrim(b,l,i,at){
+ const R=l.over,high=i===3,lo=i===0
+ const tones=[0x503528,0xbe915b,0x874d32,0xb3874c]
+ for(let s of sides){
+ let total=high?23:lo?16:12
+ let starts=high?.281:lo?.225:.16
+ for(let j=0;j<total;j++){
+ let a=starts+(.956-starts)*(j+.5)/total,d=.431*(.956-starts)/total
+ let p=add(at(a*s),0,-.391,.033)
+ let q=add(at(s*(a+d)),0,-.699,.009)
+ let w=add(at(s*(a-d)),0,-.65,.009)
+ let edge=high?0x9b3e29:0x75432d
+ stick(b,p,q,.036,edge);stick(b,p,w,.036,edge)
+ stick(b,q,w,.041,old)
+ peg(b,p,.049)
+ if(j%3===0){
+ let m=q.clone().lerp(w,.54)
+ b.put('taper','bronze',add(m,0,-.069,0),[.064,.131,.069],0xc8a464,rot(.02,-.19,PI))
  }
- if(j>9&&rnd()<.77){
- let q=add(p,-.423,.047,1.239)
- garden(b,q,rnd(.54,.916),rnd(1.43,4.67))
- if(j>17)creeper(b,add(q,-.153,.067,.044),rnd(1.38,3.387),.82,0x839e49,true)
  }
- if(j===15||j===28||j===43){
- let q=add(p,-.26,.026,.845)
- stick(b,q,add(q,0,2.61,0),.048)
- lamp(b,add(q,0,1.401,.106),.279)
- let surf=b.surf('silk')
- surf.grid(6,6,(u,t)=>surf.add(add(q,.57*u,2.424-.754*t,.069*sin(u*9.34)),j===15?0xb34526:0x227c7b,u,t))
+ // An offset blossom scroll catches a thin highlight beneath the dark eaves.
+ for(let j=0;j<2;j++){
+ let path=[]
+ for(let k=0;k<=36;k++){
+ let u=k/36,t=s*(starts+(.967-starts)*u),q=at(t)
+ path.push([q.x,q.y-.362-j*.251-.16*sin(PI*u),q.z+.046+.031*cos(13.2*u),.043-j*.01])
+ }
+ rail(b,path,j===0?0x97503c:0xb2874b,j===0?'timber':'bronze',6,44)
+ }
+ if(high){
+ for(let j=0;j<11;j++){
+ let a=s*(.216+.039*j),p=at(a)
+ let q=add(p,0,-1.379-.132*sin(3.37*j),-.081)
+ let col=[0x882c2a,0xa33c38,0x8c4029,0xbb5843][j%4]
+ stick(b,p,q,.019,metal,'bronze')
+ if(j%3===0){
+ b.orb(q,[.154,.196,.146],col,rot(.1,.08,.13),'paper')
+ b.put('disc','bronze',add(q,0,-.166,0),[.109,.04,.109],metal)
+ b.glow(q,1.286,0xff6545,.348)
+ }else{
+ b.put('taper','weft',q,[.088,.219,.087],col)
+ stick(b,q,add(q,0,-.233,0),.018,0xc6a46a,'rope')
  }
  }
- for(let t of [.51,.636,.872]){
- let p=add(atW(t),.043,.044,-.69)
- vessel(b,p,.476,.428,0x796040,true)
- broad(b,add(p,0,.446,0),1.02,0,10)
  }
+ if(i===2||i===1){
+ const span=i===2?1.692:1.42
+ for(let j=0;j<3;j++){
+ let pts=[]
+ for(let k=0;k<=12;k++){
+ let f=k/12,a=at(f*s*span/R)
+ let yy=a.y-.12-j*.086-(i===2?.059:.082)*Math.sin(PI*f)
+ pts.push([a.x,yy,a.z+.116,.061-j*.013])
+ }
+ rail(b,pts,tones[j],j===1?'bronze':'timber',6,22)
+ }
+ }
+ }
+ if(lo){
+ const apex=V(0,14.519,45.03)
+ let positions=[[0,14.47,45.114],[.264,13.956,45.26],[.424,13.38,45.609],[.674,12.972,46.51],[1.258,12.163,47.729],[2.062,11.566,49.167],[3.182,10.716,50.32],[4.643,10.416,51.778]]
+ let p=b.surf('panel')
+ for(let s of sides){
+ for(let j=0;j<4;j++){
+ let path=positions.map(([x,y,z],k)=>[s*(x+.143*j*Math.sin(k*.421)),y-.104*j,z-j*.057-.03*sin(k*2.019),[.076,.129,.057,.044][j]])
+ rail(b,path,tones[j],j===0||j===2?'bronze':'timber',7,35)
+ }
+ p.grid(23,15,(u,t)=>{
+ let k=u*(positions.length-1),f=min(positions.length-2,Math.floor(k))
+ let q=V(...positions[f]).lerp(V(...positions[f+1]),k-f)
+ let w=q.x
+ q.x*=s*(.751+.249*t);q.y-=.178+.329*(1-t)
+ q.z-=.231-.143*t
+ p.add(q,tone(0x4a352a,.81+.128*cos(t*35)),t*w*1.96,u*3.41)
+ },s>0)
+ let arc=[]
+ for(let j=0;j<=30;j++){
+ let t=j/30,a=t*PI*2.21-.457,r=.481*(1.-t*.927)
+ arc.push([s*(.57+cos(a)*r),12.541+sin(a)*r,47.066-.207*sin(a),.043+.014*cos(a)])
+ }
+ rail(b,arc,0xa9773e,'bronze',6,31)
+ }
+ stick(b,add(apex,0,-1.667,-.1),apex,.086,0x62422e)
+ b.orb(apex,[.113,.231,.117],0xd2ab62,rot(.083,.073,.031),'bronze')
+ roundel(b,V(0,13.751,45.501),.201,0x935c2d,'bronze',.216)
+ roundel(b,V(0,13.751,45.616),.137,0x452819,'weft',.02)
+ for(let j=0;j<4;j++){
+ let q=at(0,.079+j*.173)
+ stick(b,q,add(q,0,.341,.013),.062,old)
+ }
+ }
+ if(high||i===2){
+ let q=at(0)
+ for(let j=0;j<3;j++){
+ let y=q.y+(j===1?.091:j===2?.241:.018)
+ b.put('disc','bronze',[.001,y,q.z],[.155-j*.041,.159,.155-j*.041],0xaa844c)
+ }
+ b.orb(add(q,0,.423,0),[.093,.221,.093],0xdbad60,undefined,'bronze')
+ }
+
 }

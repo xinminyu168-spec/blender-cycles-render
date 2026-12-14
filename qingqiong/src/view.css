@@ -148,6 +148,12 @@ body[data-world="1"] #art,body[data-world="1"] .bar i:last-of-type{display:none}
 .mapnote{display:flex;justify-content:space-between;font-size:12px;margin:10px 0;color:#b1c2ab}
 @media(max-width:820px){#coords{display:none}.atlas button{font-size:11px;padding:1px 4px}#drawer:has(.atlas) .frame{padding:15px 12px}}
 
+#journey{gap:5px;min-width:min(375px,91vw)}
+#journey button{padding:0;width:38px;min-width:32px;font-variant-numeric:tabular-nums}
+#journey button:hover{background:#e6cf9722}
+#trail{display:block;height:25px;min-width:0;width:clamp(110px,21vw,261px);cursor:pointer;accent-color:var(--gold);margin:0 4px}
+body.tracing #stick,body.tracing #climb{display:none}
+@media(max-width:740px){#trail{width:47vw}#journey{gap:2px;min-width:min(337px,93vw)}}
 #modes,#orbitTools{position:absolute;top:max(96px,calc(66px + env(safe-area-inset-top)));right:max(var(--margin),env(safe-area-inset-right));display:flex;align-items:center;gap:3px;border-radius:28px;border:var(--line);background:var(--glass);padding:4px;backdrop-filter:blur(15px);box-shadow:0 4px 22px #06181626;color:var(--ivory);pointer-events:auto}
 #modes i{height:13px;width:1px;background:#e6cf974d;margin:0}
 #modes button,#orbitTools button{height:32px;border-radius:22px;padding:0 10px;font-size:13px;gap:7px}
@@ -175,3 +181,45 @@ body.orbit #view{cursor:move}
 @media(max-width:980px){#modes{top:82px}#orbitTools{top:130px}}
 @media(max-width:740px){#modes{right:14px;top:max(65px,calc(53px + env(safe-area-inset-top)))}#orbitTools{right:14px;top:max(106px,calc(94px + env(safe-area-inset-top)))}#modes button,#orbitTools button{height:27px;font-size:12px;padding:0 8px}#modes svg{width:16px}#notice{white-space:normal;width:max-content;max-width:90vw;line-height:1.66;top:36%}#indicator{display:none}}
 @media(max-height:510px){#modes{top:55px;padding:2px}#orbitTools{top:92px;padding:2px}#modes button,#orbitTools button{height:28px;font-size:12px}#indicator{display:none}#notice{top:39%}}
+
+.refHead{gap:10px}
+.refHead .refCompare{color:var(--gold);margin-left:auto;gap:8px;pointer-events:auto}
+.refHead button{pointer-events:auto}
+.paint #ui,.paint #notice{display:none}
+body.paint{background:#050b0b}
+#compare{position:absolute;z-index:16;inset:0;touch-action:none;overflow:hidden;--divide:50%;isolation:isolate}
+.splitCanvas{position:absolute;inset:0;margin:auto;width:min(100vw,234.432dvh);height:min(100dvh,42.65625vw);touch-action:none;cursor:grab;overflow:hidden}
+.splitCanvas:active{cursor:grabbing}
+.sourceSide,.sourceSide img{position:absolute;inset:0;pointer-events:none}
+.sourceSide{clip-path:inset(0 calc(100% - var(--divide)) 0 0);overflow:hidden;background:#050b0b}
+.sourceSide img{width:100%;height:100%;max-width:none;max-height:none;transform-origin:0 0}
+.divider{height:100%;width:42px;position:absolute;top:0;left:var(--divide);transform:translateX(-50%);touch-action:none;cursor:ew-resize;outline:none}
+.divider:before{content:"";width:1.5px;position:absolute;inset:0;margin:auto;background:#fff2ce;box-shadow:0 0 7px #152516}
+.divider span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;background:#10211edb;color:#f4dfac;width:46px;height:46px;border:1px solid #e6cf97cc;border-radius:99px;box-shadow:0 3px 16px #07151351;pointer-events:none}
+.divider:focus-visible span{outline:2px solid #fff;outline-offset:4px}
+.divider svg:first-child{transform:rotate(180deg)}
+.compareTop,.compareDock,.compareLoading{position:absolute;z-index:2;display:flex;align-items:center;gap:10px}
+.compareTop{top:max(20px,env(safe-area-inset-top));left:var(--margin);right:var(--margin);justify-content:space-between;pointer-events:none}
+.compareTop div,.compareTop button,.compareDock nav,.compareLoading{display:flex;align-items:center;gap:7px;background:#081615d6;border:var(--line);border-radius:32px;backdrop-filter:blur(16px);padding:11px 18px;letter-spacing:.06em}
+.compareTop b{color:var(--gold);font-weight:500}
+.compareTop i{margin:0 7px;border-left:var(--line);height:14px}
+.compareTop button{padding:10px 16px;pointer-events:auto}
+.compareTop svg{width:17px;height:17px}
+.compareDock{flex-direction:column;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));white-space:nowrap}
+.compareDock nav{padding:4px;gap:2px}
+.compareDock button{width:auto;height:auto;min-width:62px;line-height:1.36;justify-content:center;border-radius:26px;padding:10px 17px;letter-spacing:.071em}
+.compareDock button[aria-pressed=true]{background:#e6cf97;color:#1d281f}
+.compareDock small{line-height:1.64;font-size:12px;letter-spacing:.12em;text-shadow:0 1px 4px #000,0 1px 12px #000}
+.compareLoading{bottom:17%;left:50%;transform:translateX(-50%);pointer-events:none}
+@media(max-width:690px){
+ .refHead{gap:7px;left:10px;right:10px;font-size:12px}
+ .refHead span,.refHead .refCompare{padding:9px 11px}
+ .refHead small{display:none}
+ .refHead .refCompare{gap:5px}
+ .compareTop{left:12px;right:12px;font-size:12px}
+ .compareTop div,.compareTop button{padding:9px 12px}
+ .compareDock nav{display:grid;grid-template-columns:repeat(3,1fr);border-radius:24px}
+ .compareDock button{font-size:13px;padding:10px 14px;min-width:73px;height:39px}
+ .divider span{width:36px;height:36px}
+}
+@media(max-height:550px){.compareDock small{display:none}.compareTop{top:8px}.compareDock{bottom:9px}.compareDock button{font-size:12px;padding:7px 9px;min-width:42px;height:34px}.compareDock nav{display:flex}.compareTop button,.compareTop div{padding:6px 12px;font-size:12px}}

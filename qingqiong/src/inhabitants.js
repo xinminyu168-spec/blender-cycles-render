@@ -163,15 +163,28 @@ export function residents(app){
  routes.push({job:(h.id+1)%4,len:0,ang:sign*.69,fn:t=>q,size:.414})
  }
  for(let i=0;i<9;i++){
- let z0=75.4+i*3.19,l=rnd(5,11),x=i%2?rnd(.66,1.22):rnd(-1.22,-.66)
- routes.push({job:i%4,len:l,speed:rnd(.744,1.03),ang:0,fn:t=>{let z=z0+t*l;return V(x,floorY(x,z)+.136,z)},size:rnd(.361,.446)})
+ let z0=74.72+i*.48,l=rnd(1.9,4.13),x=i%2?rnd(.84,1.214):rnd(-1.18,-.73)
+ let speed=rnd(.611,.913),size=rnd(.361,.446)
+ if(i===1||i===4)routes.push({job:i%4,len:l,speed,ang:0,fn:t=>{let z=z0+t*l;return V(x,floorY(x,z)+.117,z)},size})
+ if(i===6||i===7){
+ const a=i===6?-1:1
+ routes.push({job:i%4,len:4.03,speed,ang:0,fn:t=>{let z=131.96+4.03*t,x=a*(1.39+.139*sin(t*PI));return V(x,floorY(x,z)+.122,z)},size})
+ }
+ if(i===8||!i){
+ const a=i===8?-1:1
+ routes.push({job:i%4,len:3.517,speed,ang:0,fn:t=>{let z=87.8+3.517*t,x=4.21*a;return V(x,floorY(x,z),z)},size})
+ }
  }
  for(let [z,h,r] of [[53.14,6.84,7.55],[25.37,23.76,6.42],[41.91,12.21,4.31],[37.53,15.81,4.16]]){
  for(let s of lr)routes.push({job:s>0?1:3,len:r*.78,speed:.831,ang:PI*.5*s,fn:t=>V(s*r*(.19+.77*t),h+.056,z),size:.418})
  }
  for(let [z,h,l,d] of [[74.47,-2.7,11.12,5.062],[61.95,2.362,7.38,4.478],[43.334,6.84,9.154,5.37],[36.92,12.21,6.74,3.6],[32.76,15.81,13.547,7.95]]){
- let x=z>50?-.266:z>41?3.01:z>35?-2.821:2.936
- routes.push({job:z>40?1:3,len:l,speed:.632,ang:PI,fn:t=>V(x,h+.112+t*d,z-t*l),size:.41})
+ let x=z>50?0:z>41?3.01:z>35?-2.821:2.936
+ let side=x>0?1:-1
+ routes.push({job:z>40?1:3,len:l,speed:.632,ang:PI,side,fn:t=>V(x+side*.104,h+.113+t*d,z-t*l),size:.41})
+ }
+ for(let [x,y,z,ang,job] of [[-2.929,6.932,48.528,-.62,2],[3.606,6.932,48.574,.31,1],[-3.329,12.304,34.249,-2.819,3],[2.115,15.902,29.518,2.9,1],[-4.789,23.852,18.264,-1.46,3],[4.516,23.852,20.741,1.75,2],[-3.711,23.852,15.782,-.78,1]]){
+ routes.push({job,len:0,ang,fn:()=>V(x,y,z),size:.431})
  }
  routes.push({job:2,len:0,ang:.87,fn:()=>V(-48.12,-.763,32.77),size:.428})
  const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:skinVertex,fragmentShader:skinFrag,vertexColors:true,uniforms:app.u})
@@ -203,6 +216,11 @@ export function residents(app){
  u=progress
  }else angle+=.21*sin(.68*time+i)
  let q=fn(u)
+ if(track[i].side){
+ let step=1-ss(.62,3.12,hypot(q.z-eye.z,q.y+1.03-eye.y,q.x-eye.x))
+ q.x+=track[i].side*step*.333
+ angle+=.23*track[i].side*step
+ }
  m.compose(q,rot(0,angle),scale.setScalar(size))
  mesh.setMatrixAt(i,m)
  action.setXYZ(i,walking,phase,i*6.74+ang)

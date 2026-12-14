@@ -3,20 +3,41 @@ import {plume,sapling,fern,broad,fungus,flowers} from './leaf.js'
 import {vine,limb} from './tree.js'
 import {terrainUnder,waterRange} from './basin.js'
 import {lamp} from './city.js'
+import {forestPair} from './companions.js'
+import {pilgrimPath,verge,canopyEdge,ledge} from './approach.js'
+import {outskirts} from './mantle.js'
 export function floorY(x,z){
  let trail=ss(1.46,8,abs(x))
  let core=-5.86+5.86*ss(30,113,z)
  let basis=core+trail*(.47+fbm(x*.054,z*.054)*1.03+.22*ns(x*.43,z*.43)+.11*ns(x*1.1,z*1.1))+.042*ns(x*.72,z*.63)
- basis=mix(basis,1.32,ss(4.85,1.1,hypot(x-7.06,z-113)))
- basis=mix(basis,2.46,ss(3.33,1.18,hypot(x-9.25,z-116.5)))
- basis=mix(basis,1.22,ss(2.1,.58,hypot(x-5.28,z-112.33)))
- return terrainUnder(x,z,basis)
+ basis=mix(basis,1.434,ss(3.70,1.04,hypot(x-7.802,z-113)))
+ basis=mix(basis,2.432+.2136*ss(8.79,9.321,x),ss(2.422,1.016,hypot(x-9.041,(z-116.5)*1.257)))
+ const edge=1-ss(1.48,5.13,abs(x))
+ basis+=edge*(.59*ss(75,86,z)*(1-ss(91,102,z))+.771*ss(98,112,z)*(1-ss(121,129,z)))
+ basis+=ss(1.72,2.33,abs(x))*(1-ss(3.36,5.36,abs(x)))*.114*ss(116,123,z)*(1-ss(126,131,z))
+ // The two visitors have stopped on the last convex course of the approach.
+ // A shallow hollow behind it keeps full silhouettes visible from the gate.
+ if(z>80.61&&z<126.92){
+ let top=1.685-.0592*(132-z)
+ let path=top+.027-.228*ss(84.56,89.6,z)-.156*ss(88,91,z)*ss(103,95,z)
+ let bed=mix(path,min(basis,path),ss(87.5,91.7,z))
+ basis=mix(basis,bed,ss(80.61,84.,z)*ss(126.92,119.67,z)*ss(3.1,1.04,abs(x)))
+ }
+ basis=mix(basis,1.352,ss(1.442,.364,hypot((x-3.061)*1.057,z-120.96)))
+ return terrainUnder(x,z,basis+outskirts(x,z))
 }
 export const ground=(x,z,dy=0)=>V(x,floorY(x,z)+dy,z)
 export function terrain(b,fn,x0,z0,x1,z1,n,m=n,k=1){
  let g=b.surf('ground')
  g.grid(n,m,(a,t)=>{
- let x=mix(x0,x1,a),z=mix(z0,z1,t),h=fn(x,z)
+ let x=mix(x0,x1,a),z=mix(z0,z1,t)
+ // A finer contact mesh beneath the four forepaws and the stair approach.
+ if(x0===-92&&x1===92&&z1===164){
+ const spans=(v,l,lo,hi,r,A,B)=>v<A?mix(l,lo,v/A):v<B?mix(lo,hi,(v-A)/(B-A)):mix(hi,r,(v-B)/(1-B))
+ x=spans(a,x0,-11.82,11.82,x1,.326,.674)
+ z=spans(t,z0,108.04,129.73,z1,.611,.895)
+ }
+ let h=fn(x,z)
  let c=blend(0x8b9e53,0x5e8334,ss(-.51,.66,ns(x*.12,z*.12)))
  if(abs(x)<2&&z>46&&z<150)c=blend(0xd3b891,c,ss(.76,1.83,abs(x)))
  g.add(V(x,h,z),tone(c,k*(.76+.23*ns(x*.27,z*.27))),x/5,z/5)
@@ -150,8 +171,8 @@ function alocasia(b,p,size){
 const lrX=[-1,1]
 function frameGarden(b){
  srand(33034)
- alocasia(b,ground(-6.92,119.8),1.79)
- alocasia(b,ground(-8.37,117.56),1.94)
+ alocasia(b,ground(-7.754,118.376,.264),1.947)
+ alocasia(b,ground(-8.37,117.56,.161),2.051)
  alocasia(b,ground(-4.438,123.15),.987)
  for(let s of [-1,1]){
  for(let j=0;j<19;j++){
@@ -167,7 +188,7 @@ function frameGarden(b){
  fungus(b,v,rnd(.091,.37),true)
  }
  for(let j=0;j<13;j++){
- let p=V(s*11.84,rnd(3.64,6.63),118.59),v=V(s*rnd(9.43,11.67),rnd(6.94,10.41),rnd(115.69,118.21))
+ let p=V(s*11.84,rnd(3.64,6.63),118.59),v=V(s*rnd(10.134,12.36),rnd(7.41,10.68),rnd(115.69,118.21))
  let q=p.clone().lerp(v,.618).add(V(rnd(-.57,.57),-.64,.17))
  limb(b,[[...p,.093],[...q,.061],[...v,.016]],6,7)
  for(let k=0;k<6;k++)plume(b,v.clone().add(circle(rnd(.17,1.28),k*2.4,rnd(-.47,.28))),rnd(.47,.86),rnd(.45,.803),pick([0x72a546,0x6f9839,0x8c963b]),0)
@@ -185,22 +206,15 @@ function frameGarden(b){
 }
 export function valley(b,regional=false){
  srand(173)
- terrain(b,floorY,-92,-60,92,164,339,398)
+ terrain(b,floorY,-92,-60,92,164,486,528)
  if(!regional){
  terrain(b,floorY,-330,-310,330,-60,84,38)
  terrain(b,floorY,-330,164,330,300,84,24)
  for(let s of [-1,1])terrain(b,floorY,s<0?-330:92,-60,s<0?-92:330,164,34,42)
  }
  // The flagstones follow the long slope. Keep the processional axis open.
- for(let i=0;i<131;i++){
- let z=56.4+i*.643,x=sin(z*.32)*.119
- for(let j of [-1,0,1]){
- let w=rnd(.82,1.16)
- let p=ground(x+j*1.06,z,.02)
- b.box(p,[w,.14,.625],tone(0xceb491,rnd(.67,1.19)),rot(-.075*ss(114,73,z),rnd(-.057,.057),rnd(-.037,.037)),'rock')
- }
- }
- srand(173);for(let i=0;i<45;i++){
+ pilgrimPath(b,ground)
+  srand(173);for(let i=0;i<45;i++){
  let a=i*2.399,r=rnd(119,218),x=r*cos(a),z=r*sin(a)
  if(z>102&&abs(x)<60)continue
  bigtree(b,x,z,rnd(118,254),rnd(4,18),-9,0)
@@ -229,18 +243,18 @@ export function valley(b,regional=false){
  }
  srand(s<0?42:423)
  // Framing trunks close to the viewer, with transparent gaps for the balconies.
- limb(b,[[s*12.51,-3,119,2.18],[s*12.9,3,119,1.58],[s*11.46,7,119,1.112],[s*10.08,11,117,.69],[s*9.66,18,114,.46]],21,25)
+ limb(b,[[s*12.51,-3,119,2.18],[s*12.9,3,119,1.58],[s*12.05,7,119,1.014],[s*11.53,11,117,.621],[s*10.26,18,114,.465]],21,25)
  for(let j=0;j<6;j++){
  let a=V(s*12.59,2+rnd(-1,5),119),p=V(s*rnd(9.46,11.44),rnd(5.74,11.71),rnd(117.1,119.86))
  let m=a.clone().lerp(p,.54);m.y+=rnd(-1.2,.84)
  limb(b,[[...a,.36],[...m,.21],[...p,.064]],8,11)
- for(let i=0;i<6;i++)plume(b,p.clone().add(circle(rnd(.2,1.86),rnd(0,tau),rnd(-.42,1))),rnd(.57,1.43),rnd(.59,1.28),pick([0x628b37,0x537238,0x415f2b]),1)
+ for(let i=0;i<6;i++)plume(b,p.clone().add(V(.471*s,.313,.072)).add(circle(rnd(.2,1.72),rnd(0,tau),rnd(-.42,1))),rnd(.41,1.08),rnd(.43,1.07),pick([0x628b37,0x537238,0x415f2b]),1)
  vine(b,m,rnd(.8,3.33),.021,1)
  }
- limb(b,[[s*11,-.1,119,2],[s*8,1.3,117,1.04],[s*5.3,.53,114,.57],[s*4,-.5,112,.19]],10,13)
+ limb(b,s>0?[[11,-.1,119,2],[8.921,1.39,116.865,.946],[6.923,.29,116.177,.695],[4,-.5,112,.19]]:[[s*11,-.1,119,2],[s*8,1.3,117,1.04],[s*5.3,.53,114,.57],[s*4,-.5,112,.19]],10,13)
  }
  sapling(b,ground(-23,53,-.17),15.48,0xffaf2e,1)
- sapling(b,ground(29,39,-.32),17.2,0xcf8c2d,1)
+ sapling(b,ground(26.31,39,-.32),21.36,0xcf8c2d,1)
  for(let i=0;i<480;i++){
  let x=rnd(-62,62),z=rnd(-11,138)
  if(waterRange(x,z)<1.09||abs(x)<max(6,(z-44)*.12)||z>95&&abs(x)<15||abs(x)<(132-z)*.73&&z<44)continue
@@ -251,7 +265,7 @@ export function valley(b,regional=false){
  }
  for(let i=0;i<5300;i++){
  let z=rnd(50,136),x=pick([-1,1])*rnd(1.35,31),p=ground(x,z,-.065),size=rnd(.14,.94)*ss(1.31,2.76,abs(x))
- if(z>109&&z<118&&x>5.36&&x<10.21)size*=.4
+ if(z>109&&z<118&&x>5.36&&x<10.21)size*=.233
  b.put('small','grass',p,[size,size*rnd(.53,1.14),size],pick([0x96b040,0xb8b749,0x7f983b,0x639447]),rot(0,rnd(0,tau),0))
  if(i%18===0)rock(b,p,size*rnd(.21,.96))
  }
@@ -270,11 +284,15 @@ export function valley(b,regional=false){
  fungus(b,ground(x,z),rnd(.11,.39),true)
  }
  frameGarden(b)
- b.put('stag','deer',ground(7.06,113,-.008),1.07,0xffffff,rot(0,-.27,0))
- b.put('pard','pard',ground(9.25,116.5,-.036),1.16,0xffffff,rot(0,.18,.04))
- explorer(b,ground(-.57,79,.11),.99,0x405353,0x2b211e,.034)
- explorer(b,ground(.12,78.72,.14),1.054,0x735136,0xe9dfb9,-.28)
- explorer(b,ground(5.28,112.33,-.035),.943,0x315244,0x723a22,-.83)
+ verge(b,ground)
+ canopyEdge(b,ground)
+ ledge(b,ground)
+ forestPair(b,ground)
+ // Distinct, life-scale silhouettes. Even with the crest the listener
+ // stands under a metre tall, closer to us than the deer.
+ b.put('sylvan','sylvan',ground(3.061,120.96,-.008),.462,0xffffff,rot(0,.342,0))
+ b.put('guide','guide',ground(-.892,84.56,.112),.912,0xffffff,rot(.056,-.049,0))
+ b.put('seeker','seeker',ground(.044,84.363,.109),.964,0xffffff,rot(.046,.051,0))
  for(let s of [-1,1])for(let j=0;j<4;j++){
  let p=ground(s*2.02,59+j*4.04)
  b.bar(p,p.clone().add(V(0,1.11,0)),.072,0x79492a);lamp(b,p.add(V(0,1.31,0)),.35)

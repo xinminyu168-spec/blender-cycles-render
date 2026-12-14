@@ -107,28 +107,96 @@ function sling(b,a,d,r=.074){
  iron(b,q.clone().addScaledVector(v,-.29),q.clone().addScaledVector(v,-.23),r*1.53)
  }
 }
-function bearing(b,p,w,d,R,t){
+// Bring a large lateral offset back to a living secondary bough. A saddle
+// sits on the actual swept surface, then a short double shoe reaches the
+// suspension pin. A diagonal returns to the far shoulder of the parent.
+function forkShoe(b,R,A,end,dir){
+ let delta=end.clone().sub(A);delta.y=0
+ let reach=delta.length(),u=delta.clone().normalize()
+ let aside=V(-u.z,0,u.x)
+ let pin=addDown(end,.268)
+ let anchor=A.clone(),armBase=R.p.clone().lerp(A,.55)
+ 
+ const long=reach>2.36
+ function addDown(a,h){return a.clone().addScaledVector(up,-h)}
+ if(long){
+ let r=clamp(.108*reach+.314,.482,1.376)
+ let gap=Math.min(1.091,.94*r+.228)
+ let v=pin.clone().addScaledVector(u,-gap)
+ v.y=A.y+.17+.48*r
+ let s=R.p.clone().lerp(A,.36)
+ let knee=A.clone().lerp(v,.357).addScaledVector(aside,.34*dir)
+ knee.y=A.y+r*.16
+ let turn=knee.clone().lerp(v,.68).addScaledVector(aside,-.17*dir)
+ turn.y-=.236*r
+ let tip=v.clone().addScaledVector(u,r*1.211).addScaledVector(up,r*1.36).addScaledVector(aside,-.61*dir*r)
+ let wood=sweep(b,[[...s,r*1.323],[...A.clone().addScaledVector(up,.331*r),r],[...knee,r*.92],[...turn,.65*r],[...v,.52*r],[...tip,r*.114]],0x916345,'bark',13,25,{ridge:.229,tile:1.436})
+ for(let n=0;n<6;n++){
+ let vein=[]
+ for(let i=0;i<=23;i++){
+ let row=wood[i],phi=1.071*n+.13*i+.387*sin(i*.572+n)
+ vein.push([...row.p.clone().addScaledVector(row.u,.968*row.r*cos(phi)).addScaledVector(row.v,.966*row.r*sin(phi)),row.r*(.123+.055*sin(i*.89+2.64*n))])
+ }
+ sweep(b,vein,n%2===1?0x715238:0x906744,'bark',5,21,{ridge:.18,tile:.88})
+ }
+ let socket=wood[20]
+ let normal=socket.a
+ for(let d of [-.148,.137])wrap(b,v.clone().addScaledVector(normal,d),normal,socket.r*1.191,.206,0xa47946,3)
+ // The lower eye meets a root-grown saddle, with tapered hardwood pads.
+ let best=1e5
+ for(let k=0;k<48;k++){
+ let point=ring(socket,k*tau/48,.028),r=point.distanceTo(pin)
+ if(r<best){best=r;anchor=point}
+ }
+ armBase=v
+ iron(b,v,anchor,.106,0x715333)
+ let twig=tip.clone().addScaledVector(up,.612).addScaledVector(aside,.521)
+ bar(b,tip,twig,.043,0x62452e)
+ for(let k=0;k<3;k++){
+ let pt=twig.clone().add(circle(.19,k*2.399,.052*k))
+ b.put('card','spray',pt,[1.16,.934,1],0x7c9437,rot(.32*k,.893*k,.342))
+ }
+ }
+ // Never extend a thin beam out to a whole house. The solid wood arm
+ // terminates on the saddle. A compression strut meets its outer pin.
+ let x=armBase.clone().lerp(anchor,.222)
+ let cap=pin.clone().addScaledVector(up,.132)
+ for(let s of lr){
+ let tab=aside.clone().multiplyScalar(s*.116)
+ bar(b,x.clone().add(tab),cap.clone().add(tab),.104,0x8d6444)
+ }
+ bar(b,anchor,pin,.132,0x7e5c3b)
+ bar(b,addDown(x,-.459),pin,.082,0x99613b)
+ iron(b,pos(pin,0,-.122,0),pos(cap,0,.193,0),.105)
+ // Over-branch tension line, with a short cleat into the bearing.
+ if(reach>1.264){
+ let highest=R.p
+ for(let j=0;j<48;j++){
+ let pt=ring(R,tau*j/48,.138,dir*.187)
+ if(pt.y>highest.y)highest=pt
+ }
+ rope(b,highest,cap,.043,0x735839)
+ iron(b,highest,highest.clone().addScaledVector(R.a,-.374*dir),.141,0x886e46)
+ }
+ let axis=cap.clone().sub(x).normalize()
+ wrap(b,cap.clone().lerp(x,.187),axis,.221,.361,0xa77842,5)
+ return {pin,anchor:long?anchor:A,reach}
+}
+function bearing(b,p,w,d,R,t,suspension){
  let g=collar(b,R,p.x+.25*t)
  for(let z of lr){
  let A=g(z)
- const end=V(p.x+t*(w*.5+.096),A.y,p.z+z*(d*(z>0?.502:.438)))
- if(abs(A.z-end.z)>.87||abs(A.x-end.x)>.883){
- // Saddle arms bring each line of action outside the projecting roof.
- // Intermediate bronze shoes spread compression at the turn.
- let inner=A.clone().lerp(R.p,.54)
- let tip=end.clone().addScaledVector(up,-.338)
- let seat=V(end.x,A.y-.24,end.z)
- bar(b,inner,seat,.169,0x765534)
- bar(b,A,tip,.123,0x947042)
- bar(b,inner.clone().addScaledVector(up,.576),tip,.081,0x785632)
- iron(b,pos(tip,0,-.122,0),pos(seat,0,.263,0),.097)
- let axis=seat.clone().sub(inner).normalize()
- wrap(b,seat.clone().lerp(inner,.125),axis,.19,.361,0xa77842,6)
- A=tip
- }
  let F=pos(p,t*(w*.5+.081),-.533,z*(d*(z>0?.496:.408)))
+ const end=V(F.x,A.y,F.z)
+ let shoe=A
+ if(Math.hypot(A.z-end.z,A.x-end.x)>.042){
+ let q=forkShoe(b,R,A,end,t)
+ A=q.pin
+ shoe=q.anchor
+ }
  if(z>0)bar(b,F,pos(F,-t*.28,0,-d*.118),.149,0x63422e)
  sling(b,A,F)
+ suspension.push({head:A,heel:F,shoe,collar:R.p})
  iron(b,F,pos(F,-t*.78,0,0),.146,0x8e713d)
  let s=pos(F,-t*.32,0,0)
  wrap(b,s,V(1,0,0),.188,.38,0xc5a66a,6)
@@ -628,7 +696,7 @@ function relay(b,p,w,d,id){
  }
 }
 export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
- let R=rings[index],p=seat||V(R.p.x,y,R.p.z)
+ let R=rings[index],p=seat||V(R.p.x,y,R.p.z),suspension=[]
  basket(b,p,w,d,id%4,[0,2,5,9].includes(id),!!seat&&[1,10].includes(id))
  if(seat&&![1,3,7].includes(id))relay(b,p,w,d,id)
  else cottage(b,p,w,d,id,tall)
@@ -636,14 +704,17 @@ export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
  if(seat&&id===5&&s<0){
  for(let z of lr){
  let v=pos(p,s*w*.43,-.36,z*d*.387)
- bar(b,v,pos(v,-.75,-2.65,.61),.198,0x997047)
- bar(b,v,pos(v,-1.84,.15,-1.21),.175,0x997047)
+ let stop=pos(v,-3.141,-3.623,-.196)
+ bar(b,v,stop,.238,0x835135)
+ bar(b,v,pos(v,-3.423,.15,-.259),.189,0x895231)
+ bar(b,stop,pos(v,.997,-.11,0),.171,0x79573b)
+ suspension.push({heel:v,head:stop,braced:true,shoe:stop,collar:stop})
  }
  continue
  }
  let j=index,k=Math.sign(rings[index+1].p.x-p.x)*s
  while(j>2&&j<rings.length-2&&(rings[j].p.x-p.x)*s<w*.493)j+=k
- bearing(b,p,w,d,rings[j],s)
+ bearing(b,p,w,d,rings[j],s,suspension)
  }
  if(seat){
  for(let j=0;j<12;j++){
@@ -659,8 +730,8 @@ export function residence(b,rings,index,y,w,d,id,tall=false,seat=null){
  if(j%5===1)creeper(b,a,len*.92,.758,pick(moss))
  }
  }
- if(id===1||id===4||id===7)pulley(b,pos(p,w*.4,.05,d*.482),id===1?6.75:4.73)
- let q={p,id,w,d,y,offset:Math.min(d*(id===4||id===2||id===9?.221:.282),2.33),tall}
+ if(!seat&&(id===1||id===4||id===7))pulley(b,pos(p,w*.4,.05,d*.482),id===1?6.75:4.73)
+ let q={p,id,w,d,y,suspension,offset:Math.min(d*(id===4||id===2||id===9?.221:.282),2.33),tall}
  homes.push(q)
  return q
 }

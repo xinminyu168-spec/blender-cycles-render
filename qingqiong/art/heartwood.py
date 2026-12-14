@@ -89,6 +89,16 @@ for k,yy in enumerate(ay):
   tip=51.17-.024*x*x+.4*np.sin(.98*x+.32*y)
   bank=tip+9.14*ease((y-8.22)/3.76)
   f=softmax(f,z-bank-31.*ease((ax0-14.67)/4.)-6.41*ease((6.69-ax0)/1.8)-6.*ease((8.83-y)/1.89),1.26)
+ # Carve the actual rebate under the narrow upper tympanum. Follow the
+ # taper of the outer fillet to keep knots clear of the red inlay.
+ if 27.13<y<42.27:
+  t=min(1.,max(0.,(y-27.789)/13.492))
+  r=.063+5.114*(1.-t)**1.736
+  taper=np.minimum(1.24,ax0/r)
+  depth=26.67-10.325*t-2.66*t*(1.-t)-.81*taper*taper*(1.-t)-.264
+  niche=softmax(depth-z,ax0-1.236*r-.168,.54)
+  niche=softmax(niche,abs(y-34.463)-6.978,.516)
+  f=softmax(f,-niche,.377)
  # Recesses and thresholds. Radiused reveals run back to a full chamber.
  for i,l in enumerate(levels):
   dy=y-l['y']
@@ -119,10 +129,20 @@ for k,yy in enumerate(ay):
   gallery=softmax(gallery,abs(y-24.96)-1.89,.647)
   walk=union(walk,gallery,.341)
   f=softmax(f,-walk,.47)
- if y>18.67 and y<24.12:
-  scoop=softmax(27.97+.021*x*x-z,np.abs(x)-7.55,.921)
-  scoop=softmax(scoop,abs(y-22.73)-.905,.985)
-  f=softmax(f,-scoop,.694)
+ # Timber corbels carry the outer galleries. Undercut the two lips
+ # sufficiently to expose the framing, retaining heartwood around the stair.
+ if 18.87<y<24.63:
+  bank=23.926-.0251*x*x+.289*np.sin(.93*x)
+  bank+=3.11*ease((21.93-y)/1.73)+.77*ease((y-23.03)/.84)
+  scoop=softmax(bank-z,ax0-11.497,.974)
+  scoop=softmax(scoop,abs(y-22.257)-1.482,1.317)
+  f=softmax(f,-scoop,.921)
+ if .52<y<8.46:
+  bank=50.697+.113*np.sin(1.76*x+.435*y)+2.217*ease((3.37-y)/1.58)
+  bank+=2.476*ease((y-5.661)/1.24)
+  inset=softmax(bank-z,ax0-4.476+.278*np.sin(x*1.4+.661*y),.977)
+  inset=softmax(inset,abs(y-4.387)-2.365,.834)
+  f=softmax(f,-inset,.737)
  # Scribe's lodge in the eastern root. A covered stair lets porters
  # reach the door and a narrow path climbs west to the herb garden.
  if 6.2<y<17.8:
@@ -143,11 +163,14 @@ for k,yy in enumerate(ay):
   step=softmax(step,y-ref-2.897,.28)
   d=union(d,step,.427)
   f=softmax(f,-d,.314)
-  ww=40.75+.455*(x+6)+.072*np.sin(x)
-  hh=12.21-.086*(x+6)
-  walk=softmax(ww-z,np.abs(x+11.67)-8.21,.637)
-  walk=softmax(walk,np.abs(y-hh-1.056)-1.41,.756)
-  f=softmax(f,-walk,.67)
+  # Leave the outer shoulders intact where the planting deck swings
+  # forward and runs outside the tree. Cut only its short inner neck.
+  t=(-x-5.269)/12.211
+  ww=41.558+9.668*ease((t+.189)/.938)-3.772+.17*np.sin(1.604*x)
+  hh=12.218+.172*t+.057*np.sin(5.56*t)
+  walk=softmax(ww-z,np.abs(x+10.539)-7.138,.838)
+  walk=softmax(walk,np.abs(y-hh-1.17)-1.411,.898)
+  f=softmax(f,-walk,.91)
  # Stairs cut diagonally through the core. Allow headroom below every floor.
  for i,l in enumerate(stairs):
   lo=levels[i]['y']; hi=levels[i+1]['y']
@@ -188,6 +211,10 @@ v,t,n,val=marching_cubes(field,level=0.,allow_degenerate=False,gradient_directio
 del field
 # x y z in Three.js and in our geometry export.
 v=v[:,[1,0,2]]*dx+np.array([ax[0],ay[0],az[0]],dtype='f')
+# The two fused leaders leave a throat below the fan of boughs. Keep the
+# full-width chambers below and the straight rebate of the upper grille.
+m=v[:,1]
+v[:,0]*=1.-.213*ease((m-30.25)/11.56)*ease((56.-m)/9.)*ease((abs(v[:,0])-1.2)/4.74)
 progress('triangles',len(t))
 v,t=fs.simplify(v.astype(np.float64),t.astype(np.int32),target_count=min(len(t)-2,faces),agg=6.3)
 v=v.astype('f')

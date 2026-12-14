@@ -5,6 +5,8 @@ import {lamp,crest,furnish} from './city.js'
 import {garden,creeper,vessel,banner} from './dwell.js'
 import {plume,sapling,fern,flowers,broad} from './leaf.js'
 import plan from '../art/chambers.json'
+import {scions} from './oldgrowth.js'
+import {quarters} from './quarters.js'
 import {facade,canopies,sideShrine} from './joinery.js'
 const {levels,stairs}=plan
 const sides=[-1,1],walnut=0x70462f,red=0x7a3c2b,old=0x957043,bronze=0xbf8d4e
@@ -37,6 +39,8 @@ function room(b,l,i){
  let z0=Z+u*d/n,z1=z0+d/n
  if(p&&z1>=start&&z0<=end){
  planks(-w,p.x-edge,z0,z1,u);planks(p.x+edge,w,z0,z1,u)
+ if(z0<start-.005)planks(p.x-edge,p.x+edge,z0,start+.026,u)
+ if(z1>end+.008)planks(p.x-edge,p.x+edge,end,z1,u)
  }else planks(-w,w,z0,z1,u)
  }
  if(p){
@@ -79,7 +83,7 @@ function room(b,l,i){
  b.box([s*.798,y+3.079,Z+d*.5],[.173,.14,d],0x8b4325,undefined,'timber')
  }
  furnish(b,pt,2*w-.239,d-.246,i,true)
- crest(b,0,y+1.891,Z+.52,.563)
+ // The relief and fittings depend on the purpose of this chamber.
  b.box([0,y+.854,Z+1.31],[2.81,.138,.799],0x773623,undefined,'timber')
  for(let s of sides)for(let h of [-.283,.283])b.box([s*1.193,y+.48,Z+1.31+h],[.091,.736,.091],0x6e3923,undefined,'timber')
  for(let s of sides){
@@ -129,7 +133,7 @@ function porch(b,l,i){
  if(last){
  let clear=i===0&&s>0&&j>=bays-1||i===3&&j===bays
  if(!clear){
- let height=i===3?.79:.763
+ let height=i===3?.679:i===0&&j<=2?.514:.772
  let a=add(last,0,0,-.145),q=add(p,0,0,-.145)
  guard(b,a,q,height,2.87,i===3?2:0)
  }
@@ -143,9 +147,9 @@ function porch(b,l,i){
  }
  last=p
  if((j===0||j===1)&&i===0){
- let p1=add(p,.118*s,0,-.494)
+ let p1=add(p,(j===1?.774:.118)*s,0,-.494)
  b.put('pole','bronze',add(p1,0,.198,0),[.144,.486,.144],0x89573a)
- lamp(b,add(p1,0,.566,0),.341)
+ if(j===1)lamp(b,add(p1,0,.526,0),.194)
  }
  if((j>=(i===0?4:2)||i===4&&j>=1)&&rnd()<.712){
  let q=add(p,-s*.186,.02,-.05)
@@ -190,7 +194,7 @@ function porch(b,l,i){
 }
 // Project onto the triangulated buttress along the viewing axis. This
 // attaches the secondary rootlets, moss and ferns to actual points on bark.
-function relief(){
+export function relief(){
  let g=shapes.heartwood,p=g.attributes.position.array,f=g.index.array
  let w=513,h=362,M=7.1,pix=new Float32Array(w*h)
  for(let k=0;k<f.length;k+=3){
@@ -254,7 +258,12 @@ function roots(b,point){
  b.put('stone'+i%4,'ivy',anchor,[sz,.39*sz,.38*sz],tone(c,rnd(.72,1.18)),rot(.08,.13,rnd(-.54,.54)))
  if(i%3!==0)plume(b,add(anchor,0,sz*.39,.133),sz*1.68,sz*.94,c,i%5===2?1:0)
  if(i%5===0)garden(b,add(anchor,0,.396*sz,.36*sz),sz*.87,rnd(0,2.81))
- if(i%13===0&&x>=8.8&&y<24) sapling(b,add(anchor,0,-.173,.146),rnd(1.74,lit?5.8:4.16),c,1)
+ if(i%13===0&&x>=8.8&&y<24){
+ let h=rnd(1.74,lit?5.8:4.16)
+ // Keep all shoots below a bridge's boarding plane at the branch ends.
+ if(x<16.9&&y>18.77&&anchor.z<25.92)h=min(h,max(.248,23.04-y)*.754)
+ sapling(b,add(anchor,0,-.173,.146),h,c,1)
+ }
  else if(i%7===0)fern(b,add(anchor,0,sz*.386,.287*sz),sz*.955,5)
  }
  }
@@ -280,6 +289,8 @@ export function heart(b){
  flight(b,V(0,-2.7,74.47),V(0,2.362,63.35),1.713,false)
  flight(b,V(0,2.362,61.95),V(0,6.84,54.57),1.563,false)
  canopies(b,levels,point);sideShrine(b,point,guard,flight)
+ for(let [i,l] of levels.entries())quarters(b,l,i)
+ scions(b,point)
 }
 // Roundheaded post with a polished spot where hands touch the rail.
 function finial(b,p,r,tall=false){

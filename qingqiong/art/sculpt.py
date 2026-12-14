@@ -1,155 +1,190 @@
-"""Blender 5.3, background. SI coordinates, x left/right, y up, z near.
-Create the fauna as volumetric, continuous skins plus fitted accessories.
-The web pack stores quantized vertices, normals, sRGB pigments and indexed faces."""
-import bpy, sys, math, random, struct, gzip
-from mathutils import Vector as V, Matrix, Euler, noise
-from math import pi,sin,cos,exp,sqrt
+import sys
 from pathlib import Path
-random.seed(207)
-dest=Path(__file__).resolve().parents[1]/'assets'
-random.seed(127)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.context.scene.unit_settings.system='METRIC'
-def deselect():
- for o in bpy.context.selected_objects:o.select_set(False)
-def active(o):
- deselect();o.select_set(True);bpy.context.view_layer.objects.active=o
-def mesh(name,v,f,col):
- m=bpy.data.meshes.new(name)
- m.from_pydata(v,[],f);m.update()
- ob=bpy.data.objects.new(name,m);bpy.context.collection.objects.link(ob)
- if col is not None:paint(ob,col)
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from forms import *
+# Pigment follows a broken, staggered rosette field down the flank.
+def markings(x,y,z,deer=False):
+ k=12.4 if deer else 10.7
+ u=x*k+.204*sin(y*19+x*8)
+ v=y*k*1.193+z*.71+.159*sin(x*27-y*7)
+ i=math.floor(v)
+ u+=.5*(i%2)
+ j=math.floor(u)
+ a=sin(371.33*j+i*795.11)
+ r=((u-j-.51+.124*a)**2+((v-i-.5+.139*cos(487*j-i*19))*.89)**2)**.5
+ return r<.233+.089*a if deer else r<.333+.076*a and (r>.134 or a<-.26)
+def filament(p,d,side,n,w,c):
+ a=V(p)
+ t=V(d)
+ s=V(side).normalized()*w
+ u=t.cross(s).normalized()
+ verts=[];f=[]
+ for j in range(n+1):
+  v=j/n
+  root=a+t*v+u*w*.39*sin(v*pi)
+  for k in range(5):
+   h=(k-2)*.5
+   verts.append(root+s*(sin(v*pi)**.69*h)+u*(1-abs(h))*.013)
+   if j*k:
+    q=len(verts)-1
+    f.append((q-6,q-1,q,q-5))
+ ob=mesh('foliage',verts,f,c)
+ tube([tuple(a)+(.0044,),tuple(a+t*.5+u*(w*.39+.013))+(.0021,),tuple(a+t)+(.00021,)],'99b14d',5)
  return ob
-def paint(ob,col):
- c=ob.data.color_attributes.new(name='color',type='BYTE_COLOR',domain='POINT')
- for p in ob.data.vertices:
-  a=col(*p.co) if callable(col) else col
-  rgb=bytes.fromhex(a) if isinstance(a,str) else a
-  c.data[p.index].color_srgb=(*[max(0,min(1,i/255)) for i in rgb],1.)
-def egg(p,r,c=None,a=0,b=0,n=16):
- # swept latitudes around the vertical axis
- M=Euler((b,0,a)).to_matrix()
- v=[M@V((r[0]*cos(j*2*pi/n)*cos(t),r[1]*sin(t),-r[2]*sin(j*2*pi/n)*cos(t)))+V(p) for i in range(n//2+1) for t in [pi*(i/(n//2)-.5)] for j in range(n)]
- f=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(n//2) for j in range(n)]
- return mesh('volume',v,f,c)
-def tube(path,c=None,n=10):
- v=[];f=[];perp=None
- for i,row in enumerate(path):
-  p=V(row[:3]);d=V(path[min(i+1,len(path)-1)][:3])-V(path[max(0,i-1)][:3]);d.normalize()
-  if perp is None:perp=d.orthogonal()
-  u=d.cross(perp).normalized();perp=u.cross(d).normalized()
-  for j in range(n):
-   t=j*2*pi/n;v.append(p+perp*(row[3]*cos(t))+u*(row[-1]*sin(t)))
-   if i:f.append(((i-1)*n+j,(i-1)*n+(j+1)%n,i*n+(j+1)%n,i*n+j))
- f += [tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))]
- return mesh('sweep',v,f,c)
-def join(obs):
- active(obs[0])
- for o in obs:o.select_set(True)
- bpy.ops.object.join()
- return obs[0]
-def skin(voxel,count,col):
- o=join([o for o in bpy.context.scene.objects if o.type=='MESH' and not o.hide_get() and not o.data.color_attributes])
- o.data.remesh_voxel_size=voxel
- bpy.ops.object.voxel_remesh()
- m=o.modifiers.new('muscle transitions','SMOOTH');m.factor=.72;m.iterations=6
- bpy.ops.object.modifier_apply(modifier=m.name)
- m=o.modifiers.new('silhouette','DECIMATE');m.ratio=min(1,count/(2*len(o.data.polygons)))
- bpy.ops.object.modifier_apply(modifier=m.name);paint(o,col)
-def finish(name,offset):
- o=join([o for o in bpy.context.scene.objects if o.name not in finished])
- o.name=name;finished.append(name)
- m=o.data
- m.calc_loop_triangles()
- v=m.vertices;f=m.loop_triangles;cols=m.color_attributes['color'].data
- print(name,len(v),len(f),flush=True)
- assert len(v)<65536
- lo=[min(p.co[i] for p in v) for i in range(3)]
- size=[max(p.co[i] for p in v)-lo[i] for i in range(3)]
- pack=struct.pack('<II6f',len(v),len(f),*lo,*size)
- pack+=b''.join(struct.pack('<HHHbbbBBB',*[round(65535*(p.co[i]-lo[i])/size[i]) for i in range(3)],*[round(j*127) for j in p.normal],*[round(255*j) for j in cols[p.index].color_srgb[:3]]) for p in v)
- pack+=b''.join(struct.pack('<HHH',*t.vertices) for t in f)
- (dest/(name+'.bin.gz')).write_bytes(gzip.compress(pack,9,mtime=0))
- for p in m.polygons:p.use_smooth=True
- o.rotation_euler.x=pi/2;o.location.x=offset
- mat=bpy.data.materials.new(name);mat.use_nodes=True
- graph=mat.node_tree
- attr=graph.nodes.new('ShaderNodeVertexColor');attr.layer_name='color'
- graph.links.new(attr.outputs[0],graph.nodes.get('Principled BSDF').inputs[0])
- m.materials.append(mat)
- o.hide_set(True)
-finished=[]
 # Red deer anatomy. The high withers carry the mane, hocks articulate aft.
-egg((0,.96,0),(.605,.252,.203))
+egg((0,.958,0),(.592,.269,.201))
+egg((-.141,.88,0),(.333,.237,.197),a=-.15)
 egg((-.36,.99,0),(.255,.318,.21))
 egg((.39,1.,0),(.24,.273,.21))
 tube([(-.4,.91,0,.18),(-.51,1.155,0,.185),(-.625,1.35,0,.131),(-.708,1.57,0,.104)])
 egg((-.735,1.56,0),(.16,.136,.109),a=.4)
 tube([(-.75,1.56,0,.11),(-.88,1.524,0,.09),(-1.012,1.5,0,.065)])
-tube([(.5,1.1,0,.08),(.62,1.07,0,.068),(.718,.959,0,.015)])
+tube([(.5,1.1,0,.068),(.623,1.092,0,.049),(.708,1.034,0,.036),(.831,.964,.031,.024),(.945,.934,.053,.013)])
 for s in [-1,1]:
  z=s*.129;off=s*.103
  egg((.394,1.,z),(.185,.255,.116),a=-.28)
  tube([(.416,1.,z,.142),(.318,.752,z,.108),(.488+off,.425,z,.048),(.47+off,.373,z,.038),(.405+off,.12,z,.029),(.38+off,.052,z,.037)])
  egg((-.355,.997,z),(.145,.246,.1),a=.26)
- tube([(-.39,1.,z,.117),(-.307,.708,z,.066),(-.385-off,.46,z,.039),(-.375-off,.4,z,.043),(-.38-1.3*off,.124,z,.025),(-.403-1.3*off,.056,z,.04)])
- tube([(-.69,1.604,s*.06,.035),(-.613,1.685,s*.154,.056,.037),(-.531,1.75,s*.215,.008)])
+ tube([(-.39,1.,z,.117),(-.376-.538*off,.694,z,.083),(-.393-.991*off,.46,z,.043),(-.383-.98*off,.41,z,.045),(-.39-1.3*off,.124,z,.027),(-.403-1.3*off,.056,z,.04)])
+ tube([(-.69,1.604,s*.06,.035),(-.611,1.683,s*.154,.067,.046),(-.514,1.737,s*.256,.007)])
+ egg((-.807,1.617,.067*s),(.061,.044,.048),a=.223)
+ egg((-.936,1.475,.016*s),(.097,.048,.059),a=.16)
+ egg((-.217,.888,.128*s),(.161,.116,.1))
+ egg((.243,.968,.114*s),(.153,.193,.08),a=-.13)
 def deer(x,y,z):
- c=[182,108,55]
+ c=[193,141,88]
  w=min(1,max(0,(.868-y)*10))*min(1,max(0,(.54-abs(x))*15))
  if x<-.48 and y>1.04:w=max(w,min(1,max(0,(-.39-x-.57*(y-1))*7)))
  if y<.66:w=0
- if y<.53:c=[67,46,31]
- if x<-.49 and y>1.19:c=[141,94,56]
+ if y<.53:c=[145,97,52]
+ if x<-.49 and y>1.19:c=[146,102,66]
+ if x<-.935 and y>1.431:c=[218,182,151]
+ if y<.19:c=[103,62,35]
  if abs(z)>.116 and -.48<x<.51 and .865<y<1.18:
-  t=math.floor(y*14);u=x*12+.5*(t%2)+.1*sin(35*y)
-  if (u-round(u))**2+((y*14)%1-.5)**2<.058:c=[246,221,174]
+  if markings(x,y,z,True):c=[51,31,22]
  return [v*(1-w)+b*w+random.uniform(-7,7) for v,b in zip(c,[244,206,149])]
-skin(.009,19000,deer)
+skin(.0073,34100,deer)
+for j in range(2):
+ s=1 if j else -1
+ tube([(-1.016,1.48,s*.038,.004),(-.987,1.47,s*.057,.006),(-.949,1.471,s*.07,.004),(-.899,1.486,s*.079,.001)],'483127',7)
+ egg((-1.033,1.533,s*.037),(.024,.012,.012),'090b0b')
+ egg((-.607,1.707,s*.164),(.036,.026,.076),'674431',a=.36,b=-.679*s)
+ for k in range(5):
+  tube([(-.84+.008*k,1.622,s*.103,.0013),(-.849+.01*k,1.636,s*.119,.00015)],'24201a',5)
+ for k in range(16):
+  x=.821+random.uniform(-.01,.027)
+  tube([(.633,1.083,.034*s,.015),(.777,1.007,.043*s,.017),(x+.142,.928,.035+s*.017,.013),(1.012+random.uniform(.0,.046),.935+k*.003,.061+s*.024,.006),(1.143+random.uniform(-.02,.032),.971+random.uniform(.0,.061),.06+s*.036,.001)],'314128' if k%2 else '48522c',6)
+ for x,y,k in [(.681,1.046,1),(.812,.974,-1),(.976,.945,1),(1.069,.946,-1)]:
+  filament((x,y,s*.027),(.114,.113*k,s*.056),(-.013,.091,-.063),7,.038,'4d6828' if s>0 else '2c460f')
 egg((-1.012,1.519,0),(.039,.043,.065),'282220')
 for s in [-1,1]:
  for x in [.368+s*.103,-.427-1.3*s*.103]:
   egg((x,.045,s*.129),(.069,.046,.041),'251f1b',a=.1)
- egg((-.824,1.601,s*.087),(.026,.024,.012),'160e0c')
- egg((-.833,1.61,s*.097),(.007,.006,.005),'fff0b9',n=8)
- tube([(-.698,1.635,s*.056,.037),(-.64,1.817,s*.136,.033),(-.497,1.935,s*.205,.023),(-.334,2.057,s*.279,.017),(-.271,2.233,s*.276,.001)],'57422c')
+ egg((-.824,1.601,s*.092),(.033,.025,.024),'221b17')
+ egg((-.826,1.601,s*.111),(.019,.019,.008),'774422')
+ egg((-.828,1.604,s*.117),(.017,.007,.008),'0d0d0b')
+ egg((-.833,1.61,s*.124),(.005,.005,.003),'fff0b9',n=10)
+ for a in [0,.012]:
+  tube([(-.857,1.596+a,s*.098,.005),(-.835,1.62+a,s*.109,.005),(-.809,1.627+a,s*.109,.006),(-.775,1.616+a,s*.097,.002)],'57402c' if not a else 'daad79',6)
+ tube([(-.698,1.635,s*.056,.037),(-.64,1.817,s*.136,.033),(-.497,1.935,s*.205,.023),(-.329,2.061,s*.279,.018),(-.284,2.123,s*.286,.013),(-.287,2.175,s*.292,.008),(-.323,2.189,s*.288,.001)],'57422c')
  for line in [[(-.647,1.8,.134,.024),(-.81,1.862,.155,.016),(-.889,1.977,.143,.002)],[(-.495,1.936,.20,.023),(-.554,2.045,.256,.016),(-.551,2.22,.245,.002)],[(-.34,2.052,.27,.017),(-.19,2.067,.278,.012),(-.061,2.19,.26,.001)],[(-.448,1.969,.233,.018),(-.402,2.13,.222,.001)]]:
   tube([(x,y,s*z,r) for x,y,z,r in line],'765638')
- for j in range(29):
-  h=random.random();x=-.626+h*.354;y=1.56-h*.397
-  tube([(x,y,s*.042,.036),(x+.063,y-.018,s*.062,.027),(x+.158,y-.09,s*.052,.001)],random.choice(['174443','285859','366661','163337']),6)
+ for x,y,z,k in [(-.55,2.19,.244,-1),(-.366,2.078,.276,1),(-.136,2.126,.27,1),(-.83,1.918,.146,-1)]:
+  h=.015 if s==1 else .066
+  tube([(x,y,s*z,.011),(x+.073*k,y+.046+h,s*(z-.039),.004)],'584b26',6)
+  filament((x+.045*k,y+.024+h*.4,s*z),(.124*k,.11+h,.062*s),(.14,-.144*k,.095),6,.048,random.choice(['5b812e','91a748','738a47']))
+ for j in range(36):
+  h=j/36
+  x=-.651+h*.37;y=1.603-h*.427
+  filament((x,y,s*random.uniform(.017,.087)),(.136+h*.112,-.104+.073*cos(j*2.418),s*random.uniform(.043,.119)),(.026,.061,.033),5,random.uniform(.024,.041),random.choice(['264829','335726','66813b','344921','243a19']))
+ # Slender recurved tines. Leaf butterflies perch on the very tips.
+ tube([(-.617,1.822,s*.144,.015),(-.57,1.851,s*.173,.014),(-.462,1.869,s*.207,.012),(-.391,1.88,s*.243,.007),(-.351,1.908,s*.244,.001)],'3d301f',9)
+ tube([(-.795,1.852,s*.15,.009),(-.862,1.84,s*.161,.009),(-.911,1.852,s*.187,.007),(-.949,1.903,s*.213,.001)],'3b301b',8)
+ for x,y,z,w in [(-.388,1.889,.237,.051),(-.801,1.86,.163,.044),(-.421,2.038,.244,.049),(-.898,1.861,.168,.052)]:
+  for j in [-1,1]:
+   filament((x,y,s*z),(-.063+.133*j,.019+.059*j,.037*s),(-.041,.097,.018),7,w,'679537' if j==1 else '355621')
 finish('stag',0)
 # Clouded leopard. Scapula, jaw, paws, long ringed tail.
-egg((.022,.61,0),(.618,.192,.167))
-egg((-.43,.645,0),(.195,.217,.182))
+egg((.022,.616,0),(.608,.204,.18))
+egg((-.12,.59,0),(.381,.185,.179))
+egg((.143,.723,0),(.427,.114,.12),a=.051)
+egg((-.43,.645,0),(.191,.232,.185))
+egg((-.507,.655,0),(.192,.188,.149))
+egg((-.287,.76,0),(.192,.131,.14),a=-.197)
 egg((.414,.651,0),(.24,.21,.184))
 tube([(-.391,.65,0,.161),(-.65,.735,0,.129)])
-egg((-.717,.774,0),(.155,.136,.143))
-egg((-.838,.725,0),(.117,.073,.092))
+egg((-.718,.782,0),(.169,.149,.15))
+egg((-.777,.801,0),(.144,.128,.118),a=.25)
+egg((-.819,.679,0),(.094,.038,.091))
+egg((-.848,.725,0),(.089,.065,.091))
+egg((-.846,.776,0),(.093,.062,.067),a=.469)
 for s in [-1,1]:
  z=.115*s;q=s*.108
- tube([(-.654,.838,.088*s,.068),(-.639,.956,.131*s,.032)])
+ tube([(-.649,.862,.094*s,.059),(-.634,.934,.156*s,.043),(-.619,.962,.171*s,.022)])
+ egg((-.779,.74,.077*s),(.098,.078,.079))
+ egg((-.873,.709,.054*s),(.077,.051,.061))
+ egg((-.815,.851,.089*s),(.062,.041,.056),a=-.217)
  egg((.405,.59,z),(.158,.218,.104),a=-.35)
- tube([(.447,.65,z,.122),(.314,.425,z,.094),(.533+q,.23,z,.055),(.436+q,.071,z,.04)])
- tube([(-.424,.699,z,.107),(-.355,.4,z,.074),(-.47-q,.09,z,.044)])
- for x in [.394+q,-.511-q]:egg((x,.051,z),(.098,.052,.062))
-tail=[(.504,.694,0,.065),(.688,.721,0,.045),(.818,.865,-.019,.037),(.876,1.043,-.053,.034),(.97,1.123,-.14,.034),(1.114,1.132,-.19,.036),(1.214,1.209,-.19,.03),(1.162,1.28,-.19,.02)]
+ tube([(.447,.65,z,.122),(.314,.425,z,.094),(.533+q,.23,z,.055),(.436+q,.071,z,.056)])
+ tube([(-.424,.699,z,.107),(-.355,.4,z,.074),(-.47-q,.09,z,.046)])
+ for x in [.394+q,-.511-q]:
+  egg((x,.054,z),(.099,.051,.065))
+  for j in [-1,0,1]:egg((x-.061,.033,z+j*.041),(.049,.034,.024))
+tail=[(.499,.675,0,.086),(.639,.661,.031,.069),(.719,.709,.024,.071),(.724,.839,.042,.061),(.812,.912,.099,.062),(.804,1.024,.141,.054),(.745,1.093,.157,.047),(.677,1.102,.141,.03)]
 tube(tail)
 def leopard(x,y,z):
- u=x*6.6+.26*sin(y*34+x*9);v=7.2*(y+z*.32)+.16*cos(x*25)
- d=(u-round(u))**2+(.9*(v-round(v)))**2
- if x>.635:dark=sin((x+y)*36)>.1
- elif y<.395 or x<-.565:dark=sin(x*78+cos(y*44))*cos(y*74)>.22
- else:dark=.077<d<.17
- val=random.uniform(-9,9)
- return [k+val for k in ([30,27,25] if dark else [209,198,167] if y<.52 or x<-.81 else [135,109,82] if d<.077 else [183,157,111])]
-skin(.008,16500,leopard)
+ shade=[206,201,184] if y>.51 else [233,229,208]
+ if y>.683 and -.501<x<.633:shade=[169,166,142]
+ if x>.632 and y>.614:
+  shade=[223,218,191]
+  dark=sin((x+y)*26)>.796
+ elif x<-.623:
+  dark=sin(101*x+cos(83*y)+z*32)*sin(87*y+z*35)>.59 and y>.735
+  if x<-.844 and y>.806:dark=False
+  if x<-.838 and y<.796:shade=[176,159,132]
+  if y<.789 and x<-.801:shade=[242,234,218]
+ else:dark=markings(x,y,z,False)
+ return [k+random.uniform(-12,12) for k in ([35,32,29] if dark else shade)]
+skin(.0058,37400,leopard)
 for s in [-1,1]:
- egg((-.824,.802,.088*s),(.029,.024,.024),'171718')
- egg((-.837,.808,.098*s),(.016,.017,.016),'d5d650')
- egg((-.846,.808,.106*s),(.009,.013,.009),'101413')
+ egg((-.66,.934,.151*s),(.019,.041,.034),'40362e',b=.511*s)
+ egg((-.667,.933,.153*s),(.012,.027,.024),'956e5c',b=.511*s)
+ egg((-.86,.811,.1*s),(.021,.019,.027),'131418',a=.23)
+ egg((-.874,.814,.108*s),(.013,.015,.016),'afbd8f')
+ egg((-.884,.813,.111*s),(.008,.011,.008),'101413')
+ egg((-.889,.819,.114*s),(.0031,.004,.0033),'fffde3',n=8)
+ tube([(-.891,.796,.081*s,.0023),(-.881,.821,.099*s,.0033),(-.873,.832,.116*s,.0048),(-.843,.836,.132*s,.0042),(-.829,.831,.141*s,.002)],'282520',7)
+ tube([(-.877,.795,.085*s,.006),(-.858,.786,.124*s,.006),(-.823,.764,.14*s,.003)],'38332c',6)
+ tube([(-.948,.689,.008*s,.003),(-.93,.681,.039*s,.004),(-.906,.676,.085*s,.004),(-.874,.671,.101*s,.003),(-.837,.678,.109*s,.001)],'302721',6)
+ for dx in range(3):
+  for j in range(3):
+   egg((-.91+.014*dx,.696+.01*j,.089*s+.009*dx*s),(.0025,.003,.003),'352c27',n=8)
+ for k in range(8):
+  x=-.66-k*.012
+  tube([(x,.711,.121*s,.013),(x+.006,.68,.13*s,.014),(x-.013,.648-.016*cos(k),.132*s,.0004)],'f8eddd',6)
  for k in range(5):tube([(-.883,.726,.074*s,.002),(-.94,.735-k*.008,.146*s,.0013),(-1.015,.76-.024*k,.195*s,.0001)],'eddcb5',5)
-egg((-.942,.75,0),(.024,.021,.045),'29201f')
+egg((-.939,.742,0),(.026,.021,.049),'251f1f')
+for s in [-1,1]:
+ egg((-.957,.745,.021*s),(.009,.007,.013),'100e0c')
+ tube([(-.96,.727,0,.003),(-.951,.705,0,.002),(-.946,.689,.009*s,.003)],'302724',7)
+# A white, curled terminal tuft suggests the cloud markings in the painting.
+for i,(cx,cy,cz,r) in enumerate([(.651,.681,.113,.086),(.708,.753,.134,.062),(.779,.887,.141,.102),(.814,.956,.155,.063),(.748,1.058,.176,.126),(.656,1.091,.173,.092)]):
+ side=(-1)**i
+ for j in range(8):
+  theta=pi*2*j/8
+  x=cx+r*.699*cos(theta)
+  y=cy+r*.624*sin(theta)
+  egg((x,y,cz+.014*sin(j)),(.522*r,.571*r,.613*r),'ceccb7' if j%2 else 'e4e4d8',n=9)
+  for k in range(4):
+   a=theta+k*.119
+   tube([(x,y,cz,.191*r),(x+cos(a)*r*.412,y+sin(a)*r*.49,cz+.259*r,.084*r),(x+cos(a)*r*.91,y+sin(a)*.866*r,cz+.12*r,.001)],'e9e9d9',5)
+ egg((cx,cy,cz),(r*.88,r*.79,r*.693),'d7dbcc',n=10)
+ pts=[]
+ for j in range(31):
+  a=j*.263*side+3.441*i
+  pt=(cx+cos(a)*r*(.97-.0281*j),cy+sin(a)*r*(.882-.0242*j),cz+r*(.614+.093*sin(j*.173)),r*.061*(1-.77*j/30))
+  pts.append(pt)
+ tube(pts,'544f45',6)
 finish('pard',2.5)
 for o in bpy.context.scene.objects:o.hide_set(False)
 bpy.context.scene.render.engine='CYCLES'
