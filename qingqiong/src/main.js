@@ -5,6 +5,13 @@ import {hero} from './tree.js'
 import {valley,floorY} from './valley.js'
 import {life,understory} from './life.js'
 import {ambience} from './sound.js'
+import {buildWorld} from './world.js'
+import {residents} from './inhabitants.js'
+import {birds} from './wings.js'
+import {fen} from './pond.js'
+import {waterRange,tide} from './basin.js'
+import {seasons} from './weather.js'
+import {panorama} from './orbit.js'
 import {reference} from './reference.js'
 const $=id=>document.getElementById(id),canvas=$('view'),body=document.body,world=body.dataset.world==='1'
 const html=(id,value)=>$(id).innerHTML=value
@@ -20,9 +27,14 @@ const mainSpots=[
  ['青穹殿','幽谷层','母树全景',[0,1.82,132],[0,34.028,0],lens,[1.4,3.23,110],[0,29.6,2]],
  ['鹿鸣坡','幽谷层','青鬃鹿与云纹豹',[3.45,2.72,119.2],[7.55,2.49,114],34,[4.28,3.12,119.87],[7.5,2.66,114]],
  ['万兽盟约','藤城层','青穹殿近景',[-8,13,85],[0,17,34],39,[8,19,77],[0,17.5,32]],
- ['西枝悬居','藤城层','屋底与承重索',[-42,16,39],[-50,22,13],43,[-40,20.7,37],[-49,22,13]],
- ['东枝藤桥','藤城层','萤火灯与栈道',[49,26,30],[42,20,10],44,[43,24,27],[46,21,10]],
- ['万藤之上','冠下枝层','下层枝冠',[0,44,93],[0,46,0],46,[-17,51,78],[0,40,0]]
+ ['西枝悬居','藤城层','屋底与承重索',[-42,16,39],[-50,19.1,13],43,[-43,19.98,28.7],[-51,19,13]],
+ ['东枝藤桥','藤城层','萤火灯与栈道',[48,19.6,33],[45,17,10],45,[42,17,28],[46,17,10]],
+ ['听雨潭','幽谷层','石亭与锦鲤',[-39,14,56],[-49,.14,32],44,[-53.4,9.96,56.8],[-49.2,.51,32.6]],
+ ['潭底','幽谷层','水草鱼群',[-56,-6.71,40.1],[-41,-4.66,42.1],60,[-49,-6.49,43.7],[-40,-5.13,41.2]],
+ ['万藤之上','冠下枝层','下层枝冠',[0,44,93],[0,46,0],46,[-17,51,78],[0,40,0]],
+ ['灯下人家','藤城层','林灵的家与商路',[-44.21,16.01,21.35],[-39.31,15.837,13.4],50,[-40.14,15.8,20.2],[-38.9,15.8,13.1]],
+ ['青穹正殿','藤城层','沿着台阶进殿',[.15,9.99,64.1],[0,10.29,47.81],51,[.011,9.6,50.79],[0,9.87,46.9]],
+ ['潭上飞瀑','幽谷层','树根与落水',[-66.9,-1.29,46],[-48,1.41,21],57,[-62.99,-1.17,44.6],[-48.99,1.48,21]]
 ]
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
 async function run(){
@@ -35,21 +47,23 @@ async function run(){
  for(let build of [hero,valley,understory]){
  let b=new Batch(scene,material,build.name);build(b);groups.push(b.finish());await nextFrame()
  }
+ const pond=fen(app),wingbeat=birds(app),townfolk=residents(app)
  app.resize();app.bake();life(app)
  let region=null
- // REGION
+ if(world)region=await buildWorld(app,groups)
  const spots=region?.spots||mainSpots
  let n=0,fps=0,start=performance.now(),last=0,clock=0,idx=0,night=0,targetNight=0,sound=null
  let scale=1,tour=false,tourTime=0,transition=0,pending=null,quality='自动',capture=false
  let activeKeys=new Set(),pointers=new Map(),stick=V(),vel=V(),dolly=0,autoScale=1,slow=0
  let yaw=0,pitch=tilt,goalYaw=yaw,goalPitch=pitch,baseFov=lens
+ const orbit=panorama(app,world,note)
  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  function resize(){
  app.resize(scale)
  const a=camera.aspect
  let f=baseFov
  {
- if(!idx&&!world)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
+ if(!idx&&!world&&!orbit.active)f=2*Math.atan(Math.tan(lens*Math.PI/360)*clamp((1280/546)/a,.95,1.69))*180/PI
  else if(a<1.56)f=clamp(f*Math.pow(1.56/a,.39),f,79)
  }
  camera.fov=f;camera.updateProjectionMatrix()
@@ -71,6 +85,8 @@ async function run(){
  set('light',on?'moon':'sun',on?'切换日光':'切换月夜')
  }
  function place(i){
+ if(orbit.active)orbit.set(false)
+ if(!world){app.pu.density.value=.0037;app.pu.haze.value=.35;app.pu.strength.value=1}
  idx=(i+spots.length)%spots.length
  let [,,,p,q,f]=spots[idx]
  vel.set(0,0,0);dolly=0;stick.set(0,0,0);baseFov=f
@@ -103,6 +119,20 @@ async function run(){
  if(body.classList.contains('hidden'))note('轻点画面或按 H 恢复界面',1450)
  }
  function full(){if(document.fullscreenElement)document.exitFullscreen();else if(body.requestFullscreen)body.requestFullscreen().catch(()=>note('当前浏览器不支持全屏'));else hideUI()}
+ const climate=seasons(app,openPanel,note,reduced)
+ function god(){
+ stop();hideHint()
+ if(orbit.active){
+ orbit.set(false)
+ if(!world){app.pu.density.value=.0037;app.pu.haze.value=.35;app.pu.strength.value=1}
+ yaw=goalYaw=camera.rotation.y;pitch=goalPitch=camera.rotation.x
+ }else{
+ pending=null;transition=0;$('veil').style.opacity=0
+ dolly=0;vel.set(0,0,0);baseFov=49;orbit.set(true)
+ }
+ resize()
+ }
+ $('orbit').onclick=god
  function openPanel(title,content){
  stop();hideHint();$('drawer').querySelector('h2').textContent=title;html('panel',content);$('drawer').showModal()
  }
@@ -112,7 +142,7 @@ async function run(){
  if(region)region.bindMap(p=>{pending=()=>{place(0);region.moveTo(p,camera);look(camera.position.clone(),p);$('name').textContent='林海漫游';$('number').textContent='10 km²'};transition=1;$('drawer').close()})
  }
  function help(){
- openPanel('林间行记','<strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>方向键切换地点，空格巡游，N 切换昼夜，H 隐藏界面，F 全屏。轻按左上角回到起点。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'每层楼高 3 米。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
+ openPanel('林间行记','<strong>上帝视角</strong><p>G 切换上帝视角和自由飞行。拖动环绕，右键平移，滚轮缩放，双击指定环绕中心。手机可用双指缩放和平移。俯视时可隐藏树冠，查看下方房屋。</p><strong>移动与取景</strong><p>拖动环顾，滚轮或双指推近拉远。W A S D 移动，Q 降低，E 升高，按住 Shift 加速。手机可用左侧摇杆与右侧升降键。</p><strong>观景</strong><p>按 M 选地点，方向键依次切换，空格巡游。H 隐藏界面，F 全屏，R 回起点。</p><strong>时令与声景</strong><p>按 T 选天气或开启四季轮转，N 切换昼夜。轻点听雨潭水面，看涟漪散开。打开右上角的声音，潜入潭中再浮出水面，听听变化。</p><strong>'+(world?'苍穹林海 · 10 km²':'青穹殿 · 万兽盟约')+'</strong><p>'+(region?region.info:'每层楼高 3 米。双道抱箍环抱活枝，主索提起底梁，后方交叉索限制侧摆。高清原画可双击或双指缩放，1 : 1 按原图像素查看。未画出的部分依据设定补全。')+'</p><strong>渲染分辨率</strong><div class="options">'+['流畅','自动','精细'].map(q=>'<button aria-pressed="'+(quality===q)+'">'+q+'</button>').join('')+'</div><p id="perf"></p><button id="save">'+icon('camera')+'保存场景截图</button>')
  for(let b of document.querySelectorAll('.options button'))b.onclick=()=>{
  quality=b.textContent;scale=quality==='流畅'?.65:quality==='精细'?1.32:autoScale
  resize()
@@ -134,7 +164,11 @@ async function run(){
  let a=sound.toggle()
  set('audio',a?'sound':'mute',a?'关闭林间声音':'开启林间声音')
  }
- // LINKS
+ const link=$('switch')
+ link.hidden=false;link.href=world?'index.html':'world.html'
+ link.querySelector('span').textContent=world?'青穹殿':'探索林海'
+ if(world){set('places','map','林海舆图','舆图');link.querySelector('use').setAttribute('href','#home')}
+ if(location.hostname==='htmlpreview.github.io')link.href=location.href.replace(/(world|index)\.html(?:#.*)?$/,world?'index.html':'world.html')
  $('hint').textContent=app.mobile?'拖动环顾　·　双指缩放　·　摇杆飞行':'拖动环顾　·　滚轮推近　·　W A S D 飞行'
  window.addEventListener('resize',resize)
  window.addEventListener('blur',()=>{activeKeys.clear();pointers.clear();stick.set(0,0,0)})
@@ -146,6 +180,8 @@ async function run(){
  if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ'].includes(k)){stop();hideHint()}
  activeKeys.add(k)
  if(k==='Space')patrol()
+ if(k==='KeyG')god()
+ if(k==='KeyT')climate.open()
  if(k==='KeyH')hideUI()
  if(k==='KeyF')full()
  if(k==='KeyN')$('light').click()
@@ -156,9 +192,12 @@ async function run(){
  if(k==='Escape'){stop();body.classList.remove('hidden')}
  })
  document.addEventListener('keyup',e=>activeKeys.delete(e.code))
+ let lastTap=0
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.ondblclick=e=>{if(orbit.active)orbit.focus(e.clientX,e.clientY)}
  canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId)
- pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0});hideHint()
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:0,pan:e.button>0||e.shiftKey});hideHint()
  }
  canvas.onpointermove=e=>{
  let p=pointers.get(e.pointerId)
@@ -169,8 +208,10 @@ async function run(){
  if(pointers.size===2){
  let other=[...pointers.values()].find(x=>x!==p)
  let change=hypot(other.x-e.clientX,other.y-e.clientY)-hypot(other.x-p.x,other.y-p.y)
- dolly+=change*.081
+ if(orbit.active){orbit.wheel(-change*3.7);orbit.move(dx*.5,dy*.5,true)}
+ else dolly+=change*.081
  }else{
+ if(orbit.active){orbit.move(dx,dy,p.pan);p.x=e.clientX;p.y=e.clientY;return}
  let k=camera.fov*PI/180/canvas.clientHeight
  goalYaw+=k*dx;goalPitch=clamp(goalPitch+k*dy,-1.53,1.53)
  }
@@ -178,9 +219,18 @@ async function run(){
  }
  canvas.onpointerup=canvas.onpointercancel=e=>{
  if(pointers.get(e.pointerId)?.moved<5&&body.classList.contains('hidden'))hideUI()
+ else if(pointers.get(e.pointerId)?.moved<5){
+ let rect=canvas.getBoundingClientRect(),p=camera.position
+ let d=V((e.clientX-rect.x)/rect.width*2-1,1-(e.clientY-rect.y)/rect.height*2,.51).unproject(camera).sub(p)
+ let t=(tide-p.y)/d.y,pt=p.clone().addScaledVector(d,t)
+ if(t>0&&waterRange(pt.x,pt.z)<1.02)app.u.impulse.value.set(pt.x,pt.z,clock,1.31)
+ }
+ if(orbit.active&&e.pointerType==='touch'&&pointers.get(e.pointerId)?.moved<4&&pointers.size===1){
+ let t=performance.now();if(t-lastTap<322)orbit.focus(e.clientX,e.clientY);lastTap=t
+ }
  pointers.delete(e.pointerId)
  }
- canvas.addEventListener('wheel',e=>{e.preventDefault();stop();hideHint();dolly-=clamp(e.deltaY*(e.deltaMode===1?24:1),-144,144)*.044},{passive:false})
+ canvas.addEventListener('wheel',e=>{e.preventDefault();stop();hideHint();if(orbit.active){orbit.wheel(clamp(e.deltaY*(e.deltaMode===1?24:1),-386,386));return}dolly-=clamp(e.deltaY*(e.deltaMode===1?24:1),-144,144)*.044},{passive:false})
  const joystick=$('stick')
  function joy(e){
  let box=joystick.getBoundingClientRect()
@@ -198,6 +248,15 @@ async function run(){
  const key=k=>+activeKeys.has('Key'+k),fast=activeKeys.has('ShiftLeft')||activeKeys.has('ShiftRight')
  let delta=V(key('D')-key('A')+stick.x,key('E')-key('Q'),key('S')-key('W')+stick.z)
  const pos=camera.position
+ if(orbit.active){
+ orbit.tick(dt,delta,fast)
+ if(!world){
+ let w=ss(42,270,Math.max(pos.y,hypot(pos.x,pos.z)*.62))
+ app.pu.density.value=mix(.0031,.00088,w)
+ app.pu.haze.value=.216-w*.122;app.pu.strength.value=1-w*.72
+ }
+ return
+ }
  pitch=mix(pitch,goalPitch,1-Math.exp(-dt*23));yaw=mix(yaw,goalYaw,1-Math.exp(-dt*23))
  camera.rotation.set(pitch,yaw,0,'YXZ')
  let dir=camera.getWorldDirection(V())
@@ -208,8 +267,8 @@ async function run(){
  pos.addScaledVector(vel,dt).addScaledVector(dir,dist*(world?min(24,speed/12):1))
  if(world)region.bound(pos)
  else{
- pos.x=clamp(pos.x,-79,79);pos.z=clamp(pos.z,-63,150)
- pos.y=clamp(pos.y,floorY(pos.x,pos.z)+.65,93)
+ pos.x=clamp(pos.x,-246,246);pos.z=clamp(pos.z,-241,247)
+ pos.y=clamp(pos.y,floorY(pos.x,pos.z)+.48,343)
  }
  }
  function show(dt){
@@ -229,8 +288,12 @@ async function run(){
  if(tour)show(dt);else fly(dt)
  night=mix(night,targetNight,1-Math.exp(-dt*2.5))
  if(region)region.update(camera.position,dt,night)
- sound?.tick(night)
- if(document.getElementById('reference').open)return
+ pond(clock,camera.position)
+ wingbeat(clock,camera.position)
+ townfolk(clock,camera.position)
+ let thunder=climate.tick(dt,clock)
+ sound?.tick(night,app.u.rain.value,app.u.wind.value,thunder,camera.position)
+ if(document.getElementById('reference').open){start=t;n=0;return}
  app.draw(clock,night)
  if(capture){
  capture=false
@@ -247,7 +310,18 @@ async function run(){
  }
  }
  place(0);light(false)
- window.qa={ready:true,app,jump,region,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
+ function freeze(res=1){
+ renderer.setAnimationLoop(null)
+ pending=null;transition=0;vel.set(0,0,0);dolly=0
+ if(orbit.active)orbit.set(false)
+ stop();idx=1;clock=0;last=start=0;quality='精细';scale=res;resize()
+ }
+ function frame(p,q,f,dt=1/60,nightfall=null){
+ if(nightfall!==null)night=targetNight=nightfall
+ look(V(...p),V(...q));camera.fov=f;camera.updateProjectionMatrix()
+ tick(last+dt*1000)
+ }
+ window.qa={climate,orbit,ready:true,app,jump,region,freeze,frame,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
  $('loader').style.opacity=0

@@ -10,17 +10,17 @@ export function clusterTexture(near){
  let dx=sin(a),dy=-cos(a),p=x+dx*len,q=y+dy*len
  ctx.strokeStyle=near?'#756855':'#666355';ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(p,q);ctx.stroke()
  if(depth>0){
- let n=near?5:6
+ let n=near?5:5
  for(let j=1;j<=n;j++){
  let t=j/n
  shoot(x+dx*t*len,y+dy*t*len,j===n?a+rnd(-.28,.28):a+(j%2?1:-1)*rnd(.53,1.24),len*rnd(.35,.68),depth-1,width*.49)
  }
  }else{
- for(let j=0;j<(near?12:17);j++){
- let t=rnd(.07,1.11),w=rnd(.68,1.31)*(near?42:15),h=w*rnd(.24,.55)
+ for(let j=0;j<(near?9:11);j++){
+ let t=rnd(.07,1.11),w=rnd(.68,1.31)*(near?37:12),h=w*rnd(.24,.55)
  ctx.save();ctx.translate(x+dx*t*len+rnd(-10,10),y+dy*t*len+rnd(-12,12))
  ctx.rotate(a+(j%2?-1:1)*rnd(.12,1.39))
- let lum=Math.floor(rnd(63,167)+32*(1-y/1024))
+ let lum=Math.floor(rnd(52,181)+40*(1-y/1024))
  ctx.fillStyle='rgb('+lum+','+lum+','+Math.floor(lum*.91)+')'
  ctx.beginPath();ctx.moveTo(0,3);ctx.bezierCurveTo(-h*1.14,-w*.42,-h*.81,-w*.68,0,-w)
  ctx.bezierCurveTo(h*.63,-w*.65,h,-w*.24,0,3);ctx.fill()
@@ -33,9 +33,9 @@ export function clusterTexture(near){
  let texture=new T.CanvasTexture(cn);texture.anisotropy=2
  return texture
 }
-function leafShape(type){
- const s=new Surface(),n=type===0?18:11
- s.grid(8,n,(u,t)=>{
+function leafShape(type,light=false){
+ const s=new Surface(),n=light?6:type===0?18:11
+ s.grid(light?3:8,n,(u,t)=>{
  let j=u*2-1,half=type===0?.357:type===1?.125:.061
  let width=half*Math.pow(sin(t*PI),type===0?.64:.94)*(type===0?1.25-.55*t:1)
  let w=j*width*(1+.07*sin(t*43+type))
@@ -59,7 +59,7 @@ function frond(){
  let s=new Surface()
  for(let j=0;j<18;j++)for(let side of [-1,1]){
  let t=.12+j*.045,w=.162*Math.pow(sin(PI*t),.61)
- s.grid(2,3,(x,v)=>{
+ s.grid(2,2,(x,v)=>{
  let q=t+v*(.077+.026*t)+(x-.5)*.042*(1-v*v)
  s.add(V(side*w*v,.58*sin(q*2.22)-v*v*.045+sin(x*PI)*.012,q*q*.94+.16*q),tone(0xefffa4,.37+q*.47+v*.24+.14*sin(x*PI)),x,q)
  })
@@ -79,6 +79,7 @@ function matcap(){
 export function natureShapes(){
  srand(778)
  for(let i=0;i<3;i++)shapes['blade'+i]=leafShape(i)
+ shapes.leaflet=leafShape(0,true)
  shapes.fern=frond();shapes.tuft=tuft(0);shapes.small=tuft(1)
  shapes.cap=matcap()
  for(let i=0;i<4;i++){
@@ -144,7 +145,7 @@ export function flowers(b,p,h,c,night=false){
  b.orb(top,h*.078,0xf8c251,undefined,'lit','pebble')
  for(let i=0;i<5;i++){
  let a=i*tau/5
- b.put('blob',night?'lit':'leaf',top.clone().add(circle(.142*h,a,h*.047)),[h*.156,h*.036,h*.091],tone(c,rnd(.76,1.19)),rot(0,-a,.4))
+ b.put('pebble',night?'lit':'leaf',top.clone().add(circle(.142*h,a,h*.047)),[h*.156,h*.036,h*.091],tone(c,rnd(.76,1.19)),rot(0,-a,.4))
  }
  if(night)b.glow(top,h*1.48,0xa0caff,.41)
 }

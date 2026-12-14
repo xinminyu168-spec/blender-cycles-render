@@ -153,4 +153,5 @@ egg((-.942,.75,0),(.024,.021,.045),'29201f')
 finish('pard',2.5)
 for o in bpy.context.scene.objects:o.hide_set(False)
 bpy.context.scene.render.engine='CYCLES'
+(dest.parents[1]/'work').mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(dest.parents[1]/'work'/'青鬃鹿与云纹豹.blend'),compress=True)

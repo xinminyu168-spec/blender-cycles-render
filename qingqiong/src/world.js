@@ -1,0 +1,172 @@
+import {T,V,Batch,up,PI,tau,rot,max,min,ss,clamp,rnd,circle,srand,hypot,mix,abs,floor,clearGroup} from './mesh.js'
+import {W,D,L,landmarks,landNames,water,dist,height,groundTile,cliffRing,reliefMap,onLand} from './land.js'
+import {forestTiles,nearForest,forestFloor,titans,highWoods,leafColor} from './forest.js'
+import {towns,market} from './district.js'
+import {moonfield,echo,blight,waterfall,gorge} from './habitats.js'
+import {plume,fern,broad,flowers} from './leaf.js'
+import {vine,limb} from './tree.js'
+import {bridge,deck,hall,lamp} from './city.js'
+import {explorer} from './valley.js'
+import {crossing,riverbanks} from './river.js'
+const sights=[
+ ['万藤水道','幽谷层','渡口与悬桥',[222,21,415],[119,20,397],54,[191,25,402],[126,18,396],0],
+ ['青穹殿','幽谷层','万兽盟约',[0,1.82,132],[0,34,0],43,[1,4,113],[0,30,12],0],
+ ['藤城夜市','藤城层','萤灯与花蜜摊',[709,89.6,-418],[710,91,-458],57,[710.6,89.1,-440],[710,90,-463],1],
+ ['千屋藤城','藤城层','枝间悬街',[807,163,-374],[682,89,-500],42,[781,146,-376],[701,90,-496],1],
+ ['月语花海','幽谷层','白花月下开放',[-1058,4.25,472],[-1061,4.8,446],55,[-1063,3.16,466],[-1060,4.16,448],1],
+ ['幽谷深处','幽谷层','灵光菇群落',[-194,5.5,911],[-195,7.3,877],60,[-196,4.5,897],[-195,6,870],1],
+ ['垂天瀑','幽谷层','雷季飞瀑',[-1229,22,-575],[-1241,31,-693],54,[-1254,13,-614],[-1246,30,-725],0],
+ ['枯黄林带','幽谷层','紫色树液',[1434,27.9,547],[1427,32,516],60,[1425,24.9,536],[1429,28,517],0],
+ ['忘语之根','幽谷层','青穹鹿影',[-501,10.4,-363],[-505,11.8,-381],58,[-510,9.4,-364],[-504,11,-380],1],
+ ['云上青穹','冠层','三千丈之上',[601,10286,1004],[0,10017,0],54,[336,10219,928],[0,10010,0],0],
+ ['林海全景','苍穹林海','俯瞰四千米林带',[-355,620,937],[115,94,-129],52,[-269,566,841],[117,109,-127],0]
+]
+const labels=['temple','market','moon','gorge','pool','blight','echo','port'],indices=[1,2,4,5,6,7,8,0]
+function skyGrove(b){
+ srand(1036)
+ for(let j=0;j<29;j++){
+ let a=tau*j/29,range=rnd(171,650)
+ let q=circle(range,a,rnd(9906,9968)),p=V(0,rnd(9681,9841),-12)
+ let m=p.clone().lerp(q,.37);m.y+=62
+ limb(b,[[...p,21],[...m,14],[...q,2.37]],13,14)
+ for(let k=0;k<19;k++){
+ let tip=q.clone().add(circle(rnd(21,119),k*2.4,rnd(-32,13)))
+ let r=rnd(43,128)
+ tip.y=min(10000-r*.37,tip.y)
+ b.bar(m,tip,5.22,0x693d26,'solid','cone')
+ b.put('dome','canopy',tip,[r*.84,.239*r,r*.84],leafColor(.04))
+ for(let k=0;k<5;k++){
+ let a=2.4*k+j,q=tip.clone().add(circle(r*.55,a,r*.25))
+ b.put('card','leaves',q,[r*1.51,r*1.4,1],leafColor(.03),rot(1.37,a,.05))
+ }
+ plume(b,tip,r*1.28,r*.62,leafColor(.09),1)
+ }
+ }
+ for(let j=0;j<20;j++){
+ let p=circle(rnd(13,113),2.39*j,9981)
+ limb(b,[[0,9880,-16,17],[...p,1.7]],9,8)
+ plume(b,p,52,23,0x89ae40,1)
+ }
+}
+// The close pass streams in concentric bands. A budget of one ordinary tile per
+// frame avoids blocking flight on the entire high-detail forest.
+export async function buildWorld(app,core){
+ const {scene,material,camera}=app
+ let progress=async text=>{document.getElementById('progress').textContent=text;await new Promise(r=>requestAnimationFrame(r))}
+ function create(name,fn){
+ const b=new Batch(scene,material,name);fn(b);return b.finish()
+ }
+ await progress('正在生成 10 平方千米地形')
+ let fields=[]
+ for(let i=-8;i<8;i++){
+ for(let j=-5;j<5;j++){
+ let g=create('坡地 '+i+'·'+j,b=>groundTile(b,i,j,27))
+ fields.push({g,i,j,x:(i+.5)*L,z:(j+.5)*L,key:i+','+j})
+ }
+ if(i%4===0)await progress('正在铺设河谷　'+Math.round((i+9)/16*100)+'%')
+ }
+ const rim=create('远山',cliffRing)
+ const waterway=create('渡口',riverbanks)
+ const crossingView=create('万藤水道',crossing)
+ await progress('正在连接树冠')
+ const trees=forestTiles(app),high=create('古木林',highWoods),tall=create('千丈林',titans),sky=create('青穹顶',skyGrove)
+ await progress('正在点亮藤城')
+ let residents
+ const city=create('悬居群',b=>residents=towns(b))
+ let special=[]
+ for(let [tag,make] of Object.entries({market:b=>market(b,residents),moon:moonfield,gorge,blight,pool:waterfall,echo})){
+ await progress('正在布置'+landNames[tag])
+ special.push({tag,g:create(landNames[tag],make)})
+ }
+ camera.far=6600;camera.updateProjectionMatrix()
+ let mapURL='',instant=true,needsShadow=true,prevShadow=V(0,0,0),shadowAge=0
+ const close=new Map(),grass=new Map(),qualityGround=new Map()
+ function streamTiles(pos,above){
+ let pressure=instant?5:1
+ let wanted=fields.map(t=>[t,hypot(pos.x-t.x,pos.z-t.z)]).sort((a,b)=>a[1]-b[1])
+ for(let [t,d] of wanted){
+ const key=t.key
+ if(d>365||above>279){
+ if(close.has(key)){clearGroup(close.get(key));close.delete(key)}
+ if(qualityGround.has(key)){clearGroup(qualityGround.get(key));qualityGround.delete(key)}
+ }
+ if(d<223&&above<126&&pressure>0&&!qualityGround.has(key)){
+ let g=create('近景坡面',b=>groundTile(b,t.i,t.j,108))
+ qualityGround.set(key,g);pressure--
+ }
+ if(d<288&&above<128&&pressure>0&&!close.has(key)){
+ close.set(key,create('林下层',b=>nearForest(b,t.i,t.j)))
+ pressure--
+ }
+ let lod=qualityGround.get(key)
+ t.g.visible=!lod&&pos.y<2600&&(above>138||d<1230)
+ if(lod)lod.visible=pos.y<2600
+ }
+ for(let [key,g] of grass){
+ let [ix,iz]=key.split(',').map(Number)
+ if(hypot((ix+.5)*54-pos.x,(iz+.5)*54-pos.z)>104||above>57){clearGroup(g);grass.delete(key)}
+ }
+ if(above<47&&hypot(pos.x,pos.z)>105){
+ let x=floor(pos.x/54),z=floor(pos.z/54)
+ for(let i of [x,x-1,x+1])for(let j of [z,z-1,z+1]){
+ let key=i+','+j
+ if(!grass.has(key)&&pressure>0&&hypot((i+.5)*54-pos.x,(j+.5)*54-pos.z)<85){
+ grass.set(key,create('林下草丛',b=>forestFloor(b,i,j)));pressure--
+ }
+ }
+ }
+ instant=false
+ }
+ const status=document.createElement('div');status.id='coords';document.getElementById('ui').appendChild(status)
+ let frame=0
+ function update(pos,dt,night){
+ let {x,y,z}=pos,alt=max(0,y-max(height(x,z),water))
+ let range=hypot(x,z),far=ss(70,360,alt),level=ss(275,1000,y)
+ let shrine=ss(225,145,range)*ss(181,75,y)
+ let inGorge=ss(123,47,dist(x,z,'gorge'))*ss(115,37,alt)
+ let bottom=ss(115,27,alt)
+ app.pu.density.value=mix(mix(.00248,.00076,far),.00365,shrine)+inGorge*.009-level*.00029
+ app.pu.haze.value=.119+shrine*.18+inGorge*.145
+ app.pu.strength.value=(1.-far*.91)*(.77+.24*shrine)
+ let near=.14+ss(30,312,alt)*.86+level*1.1
+ camera.near=near;camera.far=6200+level*10000;camera.updateProjectionMatrix()
+ crossingView.visible=hypot(x-121,z-406)<874&&y<680
+ waterway.visible=y<940
+ core[0].visible=range<1450&&y<1065
+ core[1].visible=range<222&&y<184
+ if(core[2])core[2].visible=range<203&&y<199
+ high.visible=y<1620;rim.visible=y<2500;sky.visible=y>4900
+ tall.visible=y>156||range>170
+ city.visible=y<872&&dist(x,z,'market')<1620
+ for(let {g,tag} of special)g.visible=dist(x,z,tag)<(tag==='pool'?662:tag==='market'?721:325)&&y<481
+ for(let {g,x:tx,z:tz} of trees)g.visible=(alt>151||hypot(tx-x,tz-z)<1210)&&y<1841
+ streamTiles(pos,alt)
+ shadowAge+=dt
+ if(needsShadow||pos.distanceTo(prevShadow)>67&&shadowAge>.66&&alt<211){
+ let center=shrine>.65?V(0,29,43):pos.clone().addScaledVector(up,16)
+ let size=alt>180?273:shrine>.65?111:93
+ app.bake(center,size);prevShadow.copy(pos);shadowAge=0;needsShadow=false
+ }
+ if(frame++%10===0)status.textContent='X '+Math.round(x)+'　Z '+Math.round(z)+'　/　高度 '+Math.round(y)+' m'
+ }
+ return {spots:sights,update,fields,trees,residents,qualityGround,grass,close,
+ info:'东西 4,000 米，南北 2,500 米。以青穹为原点，北为 −Z。设定集明确地貌和地点，具体位置由场景设计补全。藤城分布 '+residents.count.toLocaleString()+' 座街区树屋，夜市另建。按一丈约 3.33 米推演母树高度。按 M 查看地图，点地形可跳转。',
+ speed(p,fast){let h=p.y-max(height(p.x,p.z),water);return (fast?7.5:1)*mix(9,122,ss(7,340,h))},
+ bound(p){p.x=clamp(p.x,-W/2,W/2);p.z=clamp(p.z,-D/2,D/2);p.y=clamp(p.y,max(water,height(p.x,p.z))+.95,10480)},
+ visit(){instant=true;needsShadow=true},
+ map(cam){
+ mapURL||=reliefMap()
+ const mark=(x,z)=>'left:'+(x/W+.5)*100+'%;top:'+(z/D+.5)*100+'%'
+ return '<div class="atlas" style="background-image:url('+mapURL+')">'+labels.map((t,i)=>'<button data-place="'+indices[i]+'" style="'+mark(...landmarks[t])+'">'+landNames[t]+'</button>').join('')+'<i style="'+mark(cam.position.x,cam.position.z)+'"></i></div><div class="mapnote"><span>北 ↑　 4 × 2.5 km</span><span>点地图任意位置前往</span></div>'
+ },
+ bindMap(jump){
+ let el=document.querySelector('.atlas')
+ el.onclick=e=>{
+ if(e.target!==el)return
+ let a=el.getBoundingClientRect(),x=((e.clientX-a.x)/a.width-.5)*W,z=((e.clientY-a.y)/a.height-.5)*D
+ jump(onLand(x,z))
+ }
+ },
+ moveTo(p,cam){cam.position.copy(p);cam.position.z+=56;cam.position.y+=112;this.bound(cam.position);this.visit()}
+ }
+}

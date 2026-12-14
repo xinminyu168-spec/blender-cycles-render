@@ -14,6 +14,14 @@ export function ambience(){
  let low=ctx.createOscillator(),mod=ctx.createGain()
  low.frequency.value=rate;mod.gain.value=vol*.33;low.connect(mod).connect(g.gain);low.start()
  }
+ function band(f,detune=0){
+ let filter=ctx.createBiquadFilter(),g=ctx.createGain(),s=ctx.createBufferSource()
+ s.buffer=noise;s.loop=true;s.detune.value=detune
+ filter.type='bandpass';filter.frequency.value=f;filter.Q.value=.65
+ g.gain.value=0;s.connect(filter).connect(g).connect(out);s.start(0,1.32)
+ return g.gain
+ }
+ let rainfall=band(2850,26),gusts=band(260,-720),water=band(801,-362),deep=band(61,-1680),thunderGain=band(103,-980)
  function tone(t,a,b,duration,v,pan){
  let o=ctx.createOscillator(),g=ctx.createGain(),s=ctx.createStereoPanner()
  s.pan.value=pan;o.connect(g).connect(s).connect(out)
@@ -23,9 +31,22 @@ export function ambience(){
  o.start(t);o.stop(t+duration+.01)
  }
  return {toggle(){ctx.resume();active=!active;out.gain.setTargetAtTime(active?.67:0,ctx.currentTime,.23);return active},
- tick(moon){
+ tick(moon,rain=0,wind=1,thunder=false,p=null){
  let t=ctx.currentTime
- if(!active||t<next)return
+ if(!active)return
+ let pool=p?Math.hypot(p.x+47,p.z-19,p.y+5):100
+ let submerged=p&&p.y< -4.71&&pool<30
+ rainfall.setTargetAtTime(rain*(submerged?.005:.146),t,.28)
+ water.setTargetAtTime(.097*Math.max(0,1-pool/62),t,.361)
+ gusts.setTargetAtTime(.047*Math.max(0,wind-.84),t,.691)
+ deep.setTargetAtTime(submerged?.239:0,t,.337)
+ if(thunder){
+ thunderGain.cancelScheduledValues(t)
+ thunderGain.setTargetAtTime(.47,t,.112)
+ thunderGain.setTargetAtTime(.13,t+.56,.41)
+ thunderGain.setTargetAtTime(0,t+1.56,.78)
+ }
+ if(t<next||submerged)return
  next=t+2.5+5*Math.random()
  let pan=Math.random()*1.6-.8
  if(Math.random()<.55&&moon<.5){

@@ -1,11 +1,12 @@
 import {T,V,Surface,PI,rnd,srand,sin,cos,rot,circle,pick,tone,ns,ss,abs,max,hypot,up,clamp} from './mesh.js'
 import {plume,fern,broad} from './leaf.js'
+import {waterRange} from './basin.js'
 import {bigtree,floorY,ground} from './valley.js'
 export function understory(b){
  srand(6023)
  for(let i=0;i<454;i++){
  let p=circle(rnd(77,293),i*2.39996)
- if(p.z>0&&abs(p.x)<97)continue
+ if(p.z>0&&abs(p.x)<97||waterRange(p.x,p.z)<1.09)continue
  p.y=floorY(p.x,p.z)
  let h=rnd(14,49),r=h*rnd(.034,.071)
  let a=p.clone().add(V(rnd(-4,4),h,rnd(-3,3)))
@@ -19,7 +20,7 @@ export function understory(b){
  }
  for(let j=0;j<1210;j++){
  let v=circle(rnd(58,163),rnd(0,6.28))
- if(v.z>48&&abs(v.x)<29)continue
+ if(v.z>48&&abs(v.x)<29||waterRange(v.x,v.z)<1.13)continue
  v.y=floorY(v.x,v.z)-.32
  let r=rnd(1.17,4.77)
  b.put('stone'+j%4,'rock',v,[r*1.52,r*1.23,r*1.07],pick([0x596829,0x657331,0x828c48]))
@@ -102,7 +103,7 @@ void main(){
 }`
 export function life(app){
  srand(76137)
- for(let bird of [true,false]){
+ for(let bird of [false]){
  const shader=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:app.u,defines:bird?{BIRD:1}:{},vertexShader:vert,fragmentShader:'varying vec3 C;void main(){gl_FragColor=vec4(C,1.);}'})
  let n=bird?43:78,o=new T.InstancedMesh(wing(bird),shader,n)
  for(let i=0;i<n;i++){

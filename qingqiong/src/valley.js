@@ -1,6 +1,7 @@
-import {V,Surface,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,fbm,hypot,exp} from './mesh.js'
+import {V,Surface,T,up,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,fbm,hypot,exp} from './mesh.js'
 import {plume,sapling,fern,broad,fungus,flowers} from './leaf.js'
 import {vine,limb} from './tree.js'
+import {terrainUnder,waterRange} from './basin.js'
 import {lamp} from './city.js'
 export function floorY(x,z){
  let trail=ss(1.46,8,abs(x))
@@ -9,7 +10,7 @@ export function floorY(x,z){
  basis=mix(basis,1.32,ss(4.85,1.1,hypot(x-7.06,z-113)))
  basis=mix(basis,2.46,ss(3.33,1.18,hypot(x-9.25,z-116.5)))
  basis=mix(basis,1.22,ss(2.1,.58,hypot(x-5.28,z-112.33)))
- return basis
+ return terrainUnder(x,z,basis)
 }
 export const ground=(x,z,dy=0)=>V(x,floorY(x,z)+dy,z)
 export function terrain(b,fn,x0,z0,x1,z1,n,m=n,k=1){
@@ -36,6 +37,7 @@ export function curtain(b,x,z,y,base,w){
  for(let i=0;i<18;i++)b.glow([x+rnd(-w,w),base+rnd(0,1.61),z+3.72],rnd(2,9),0xa2cfd2,.24)
 }
 export function bigtree(b,x,z,h,r,base=-7,quality=1){
+ b=b.surround(x,z)
  let a=rnd(-.12,.12)*h,k=rnd(-.13,.13)*h
  let path=[[x,base-3,z,r*1.6],[x,base+h*.16,z,r],[x+a*.51,base+h*.41,z+k*.43,r*.73],[x+a,base+h*.72,z+k,r*.62],[x+a*.7,base+h,z+k*.58,r*.23]]
  limb(b,path,quality?14:8,quality?19:7,.2)
@@ -103,6 +105,79 @@ export function explorer(b,p,s,coat,hair,dir=0){
  b.orb(pt(.31,1.958,-.09),.058*s,0x8bffd5,undefined,'lit')
  b.glow(pt(.31,1.958,-.09),.42*s,0x50fedf)
 }
+// Large, ribbed heart leaves along the water's edge. The veins follow each
+// folded membrane, so the glints move with the viewer instead of the camera.
+function alocasia(b,p,size){
+ const material=b.surf('leaf')
+ for(let j=0;j<7;j++){
+ let a=j*2.4+1.31,k=size*rnd(.73,1.33)
+ let dir=circle(1,a),side=circle(1,a+PI/2)
+ let root=p.clone().addScaledVector(dir,k*rnd(.137,.46)).addScaledVector(up,k*(j<3?.84:.49))
+ let tip=p.clone().addScaledVector(dir,k*rnd(.42,.719)).addScaledVector(up,k*rnd(.74,1.34))
+ sweep(b,[[...p,k*.018],[...root.lerp(tip,.39),k*.013],[...tip,k*.008]],0x496227,'solid',6,9)
+ let r=k*rnd(.359,.62),roll=rnd(-.41,.42),pitch=rnd(-.27,.43)
+ let c=pick([0x668f38,0x8a973c,0x6d9336,0x5a7d29,0xa3aa40])
+ function point(u,v){
+ let t=2*u-1
+ let width=sin(PI*v)**.52*(1.12-.66*v)*(1+.057*cos(v*25))
+ let q=tip.clone().addScaledVector(dir,r*(1.83*v-.37-.3*t*t*(1-v)))
+ q.addScaledVector(side,r*t*width)
+ let vein=Math.pow(abs(cos(21*v-abs(t)*3.9)),4)
+ let fold=.071*abs(t)*vein+.021*cos(t*41+v*48)*abs(t)
+ q.y+=r*(.32*sin(v*PI)+v*pitch+width*(t*roll+.42*abs(t)-.21*t*t*t*t+.04*vein+fold)+.043*sin(v*8+t))
+ return q
+ }
+ material.grid(22,24,(u,v)=>{
+ let t=u*2-1,vein=Math.pow(abs(cos(v*21-abs(t)*3.9)),4)
+ material.add(point(u,v),tone(c,.59+.26*vein+.24*v+.49*ss(.23,.0,abs(t))+.12*sin(v*37+t*11)),u,v)
+ })
+ let path=[]
+ b.bar(tip,point(.5,.2),k*.011,0x567832,'leaf')
+ for(let i=0;i<=11;i++)path.push([...point(.5,i/11),r*mix(.022,.003,i/11)])
+ sweep(b,path,0x9ba350,'leaf',6,13)
+ for(let t of lrX)for(let i=1;i<5;i++){
+ let q=[]
+ for(let k=0;k<6;k++)q.push([...point(.5+t*k*.092,i*.145+.184*k/5),r*.0073*(1-k*.14)])
+ sweep(b,q,0x859448,'leaf',4,6)
+ }
+ }
+}
+const lrX=[-1,1]
+function frameGarden(b){
+ srand(33034)
+ alocasia(b,ground(-6.92,119.8),1.81)
+ alocasia(b,ground(-8.37,117.56),2.191)
+ alocasia(b,ground(-4.438,123.15),.987)
+ for(let s of [-1,1]){
+ for(let j=0;j<19;j++){
+ let p=ground(s*rnd(1.37,5.16),rnd(124,129))
+ if(p.z>128&&abs(p.x)>3.19)continue
+ let k=rnd(.19,.57)
+ if(j%3===0)fern(b,p,k,5)
+ else if(j%2===0)broad(b,p,k,1,7)
+ else fungus(b,p,k*.62,j%3===1)
+ }
+ for(let j=0;j<18;j++){
+ let v=ground(s*(3.4+rnd(-1.02,1.65)),rnd(118.65,121.31),-.04)
+ fungus(b,v,rnd(.091,.37),true)
+ }
+ for(let j=0;j<13;j++){
+ let p=V(s*11.84,rnd(3.64,6.63),118.59),v=V(s*rnd(8.2,10.99),rnd(5.61,9.61),rnd(114.41,117.94))
+ let q=p.clone().lerp(v,.618).add(V(rnd(-.57,.57),-.64,.17))
+ limb(b,[[...p,.093],[...q,.061],[...v,.016]],6,7)
+ for(let k=0;k<6;k++)plume(b,v.clone().add(circle(rnd(.17,1.28),k*2.4,rnd(-.47,.28))),rnd(.56,1.11),rnd(.51,.97),pick([0x72a546,0x6f9839,0x8c963b]),0)
+ }
+ }
+ for(let i=0;i<42;i++){
+ let p=V(-20.37+rnd(-3.16,3.16),rnd(8,13.31),rnd(60,64))
+ let v=V(-20.7,2.91,61)
+ let j=v.clone().lerp(p,.67).add(V(-.42,-.28,0))
+ limb(b,[[...v,.139],[...j,.069],[...p,.02]],5,5)
+ plume(b,p,rnd(1.27,2.688),rnd(1,2.36),pick([0xf5ab26,0xf99a24,0xd4791e]),0)
+ }
+ let top=V(-20.7,2.91,61),base=ground(-22,59,-.46)
+ limb(b,[[...base,.73],[-21.67,.21,60,.48],[...top,.337],[-20.5,11,62,.19]],9,11)
+}
 export function valley(b){
  srand(173)
  terrain(b,floorY,-92,-60,92,164,339,398)
@@ -136,22 +211,23 @@ export function valley(b){
  if(j%3===0)bigtree(b,x,z,rnd(28,56),rnd(1.63,3.5),p.y,1)
  else sapling(b,p,rnd(8,23),pick([0x456832,0x628f39,0x769442]),0)
  }
- for(let j=0;j<6;j++){
- let x=s*rnd(39,94),z=rnd(-40,-10)
- let ht=rnd(36,78),w=rnd(.55,2.1)
- curtain(b,x,z,ht,-7,w)
- limb(b,[[x+11*s,ht+41,z-20,9],[x+4*s,ht+6,z-11,6.4],[x,ht-3,z-5,4],[x-9*s,ht-4,z-11,2.71]])
+ // Rain channels in the west feed the pool instead of terminating mid-air.
+ if(s>0)for(let j=0;j<2;j++){
+ let x=57+j*15,z=-29-j*11
+ let ht=48+12*j
+ curtain(b,x,z,ht,-7,j===0?1.51:.91)
+ limb(b,[[x+8,-13,z-11,9],[x+6,ht-23,z-9,6.5],[x,ht-4,z-6,5.4],[x-6,ht+6,z-12,2.32]])
  plume(b,V(x,ht,z-4),11,5.8,0x607e31,1)
  for(let k=0;k<6;k++)vine(b,V(x+rnd(-6,6),ht,z-3),rnd(11,24),.067,0)
  }
  srand(s<0?42:423)
  // Framing trunks close to the viewer, with transparent gaps for the balconies.
- limb(b,[[s*12,-3,119,2.45],[s*11.8,3,119,1.71],[s*10.35,7,119,1.31],[s*8,11,117,.82],[s*7,18,114,.61]],21,25)
+ limb(b,[[s*12.51,-3,119,2.18],[s*12.9,3,119,1.58],[s*11.46,7,119,1.112],[s*10.08,11,117,.69],[s*9.66,18,114,.46]],21,25)
  for(let j=0;j<6;j++){
- let a=V(s*11.6,2+rnd(-1,5),119),p=V(s*rnd(7.3,10.6),rnd(5.6,11.8),rnd(117,120.5))
+ let a=V(s*12.59,2+rnd(-1,5),119),p=V(s*rnd(7.8,10.86),rnd(4.74,11.8),rnd(116.1,119.86))
  let m=a.clone().lerp(p,.54);m.y+=rnd(-1.2,.84)
  limb(b,[[...a,.36],[...m,.21],[...p,.064]],8,11)
- for(let i=0;i<6;i++)plume(b,p.clone().add(circle(rnd(.2,1.86),rnd(0,tau),rnd(-.42,1))),rnd(.96,2.1),rnd(.94,1.94),pick([0x628b37,0x537238,0x415f2b]),1)
+ for(let i=0;i<6;i++)plume(b,p.clone().add(circle(rnd(.2,1.86),rnd(0,tau),rnd(-.42,1))),rnd(.73,1.61),rnd(.75,1.56),pick([0x628b37,0x537238,0x415f2b]),1)
  vine(b,m,rnd(.8,3.33),.021,1)
  }
  limb(b,[[s*11,-.1,119,2],[s*8,1.3,117,1.04],[s*5.3,.53,114,.57],[s*4,-.5,112,.19]],10,13)
@@ -160,7 +236,7 @@ export function valley(b){
  sapling(b,ground(29,39,-.32),17.2,0xcf8c2d,1)
  for(let i=0;i<480;i++){
  let x=rnd(-62,62),z=rnd(-11,138)
- if(abs(x)<max(6,(z-44)*.12)||z>95&&abs(x)<15||abs(x)<(132-z)*.73&&z<44)continue
+ if(waterRange(x,z)<1.09||abs(x)<max(6,(z-44)*.12)||z>95&&abs(x)<15||abs(x)<(132-z)*.73&&z<44)continue
  let p=ground(x,z),r=rnd(.57,4.71)
  rock(b,p,r)
  plume(b,p.add(V(0,r*.7,0)),r*1.38,r*.86,pick([0x79913b,0x678c33,0x7b9d41]),0)
@@ -185,6 +261,7 @@ export function valley(b){
  let x=rnd(-7.4,-5.3),z=rnd(116,119)
  fungus(b,ground(x,z),rnd(.11,.39),true)
  }
+ frameGarden(b)
  b.put('stag','deer',ground(7.06,113,-.008),1.07,0xffffff,rot(0,-.27,0))
  b.put('pard','pard',ground(9.25,116.5,-.036),1.16,0xffffff,rot(0,.18,.04))
  explorer(b,ground(-.57,79,.11),.99,0x405353,0x2b211e,.034)

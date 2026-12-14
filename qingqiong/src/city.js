@@ -1,10 +1,11 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align} from './mesh.js'
+import {oldRoof,garden,creeper as ivyTrail,banner} from './dwell.js'
 export const storey=3
 const red=0x823621, lacquer=0x572d23,grain=0x71452a,bronze=0xb27538,gold=0xfcc46d,rope=0x645336,wood=0xde9e67
 const sides=[-1,1]
 export function lamp(b,p,h=.42){
  p=vec(p)
- b.orb(p,[h*.34,h*.51,h*.34],0xff8e31,undefined,'lit')
+ b.orb(p,[h*.34,h*.51,h*.34],0xff9737,undefined,'lamp')
  for(let s of sides)b.put('pole','solid',p.clone().addScaledVector(up,.43*h*s),[.23*h,h*.09,.23*h],bronze)
  b.bar(p.clone().addScaledVector(up,-h*.47),p.clone().addScaledVector(up,-h*.91),h*.038,red,'solid','thread')
  b.glow(p,h*5.9,0xff6f1e,.82)
@@ -114,7 +115,7 @@ export function hall(b,p,w,d,floors=1,detail=1,roofColor=0x334142,over=1.2){
 }
 export function deck(b,p,w,d,detail=1,opening=2,sideGap=false){
  let [x,y,z]=p
- b.box([x,y-.216,z],[w,.39,d],0xba8754,undefined,'wood')
+ b.box([x,y-.216,z],[w,.39,d],0xba8754,undefined,'timber')
  for(let s of sides){
  b.box([x,y-.44,z+s*(d*.5-.36)],[w+.3,.37,.35],grain)
  b.box([x+s*(w*.5-.43),y-.58,z],[.36,.41,d+.25],grain)
@@ -127,7 +128,7 @@ export function deck(b,p,w,d,detail=1,opening=2,sideGap=false){
  }
  }
  }
- if(detail)for(let i=0;i<Math.ceil(d/.29);i++)b.box([x,y,z+.5*d-.145-i*.29],[w,.072,.278],tone(wood,rnd(.78,1.08)),undefined,'wood')
+ if(detail)for(let i=0;i<Math.ceil(d/.29);i++)b.box([x,y,z+.5*d-.145-i*.29],[w,.072,.278],tone(wood,rnd(.78,1.08)),undefined,'timber')
 }
 export function stair(b,p,q,w,lights=false){
  let n=Math.ceil(abs(q.y-p.y)/.177)
@@ -179,7 +180,7 @@ function crest(b,x,y,z,r){
 }
 function sanctuary(b){
  let c=0xba8042
- crest(b,0,26.76,26.22,1.23)
+
  for(let s of sides){
  // Curved eaves trace the old wood of the central hall.
  for(let [y,z,r] of [[24.6,27.4,10.48],[18.6,36.27,7.17],[13.2,44.95,6.69],[8.1,54.12,8.94]]){
@@ -200,6 +201,124 @@ function sanctuary(b){
  b.put('box','solid',[0,32.4,18],[5.16,8,1.66],0x571c1b)
  crest(b,0,34.4,20.98,1.32)
 }
+// The halls of the Covenant are occupied rooms. Main doors open onto the stairs,
+// with a lit shrine at the rear and a narrow circulation aisle on either side.
+function sanctum(b,p,w,d,lvl){
+ const h=storey,cap=lvl===0?1.06:.89
+ let reach=lvl===0?1.91:lvl===3?1.57:1.37
+ let timber=0xb3754b,pillar=0x9c4224
+ const pt=(x,y,z)=>V(p.x+x,p.y+y,p.z+z)
+ const beam=(a,q,r,c=timber)=>b.bar(a,q,r,c,'timber','pole')
+ const rod=(a,q,r,c=bronze)=>b.bar(a,q,r,c,'bronze','pole')
+ const box=(q,x,y,z,c,mat='timber',rot0=null)=>b.box(q,[x,y,z],c,rot0||rot(),mat)
+ const hood=pt(0,h,0)
+ oldRoof(b,hood,w+2*reach,d+2*reach,lvl===0?3.56:lvl===3?2.82:2.28,4,[0x7e604b,0x566f6d,0x51665e,0x616f66][lvl])
+ let front=d/2,board=0x965438
+ box(pt(0,2.926,0),w+.31,.18,d+.41,0xb58648)
+ box(pt(0,.032,0),w+.29,.084,d+.24,0xd19462)
+ box(pt(0,1.44,-front),w,2.88,.172,board,'panel')
+ const door=lvl===3?1.629:lvl===0?1.47:1.091
+ for(let sign of [-1,1]){
+ box(pt(w*.5*sign,1.44,0),.17,2.88,d,0xb17545,'panel')
+ for(let j=0;j<=4;j++){
+ let z=(j-2)*d/4
+ beam(pt(w*.5*sign,.062,z),pt(w*.5*sign,2.917,z),.127,pillar)
+ beam(pt(w*.5*sign,2.29,z),pt((w*.5+.712)*sign,2.93,z),.094,pillar)
+ }
+ let sections=Math.max(2,Math.round((w/2-door)/1.65)),gap=(w/2-door)/sections
+ for(let i=0;i<sections;i++){
+ let a=(door+i*gap)*sign,m=a+gap*.5*sign
+ box(pt(m,.47,front),gap,.9,.19,0x8d5433,'panel')
+ box(pt(m,1.67,front),gap,1.547,.085,pick([0xd57436,0xdb7338,0xe09644,0xa04d25]),'paper')
+ box(pt(m,2.676,front),gap,.525,.174,0x954629)
+ for(let k=0;k<=7;k++){
+ let dx=a+sign*k/7*gap
+ box(pt(dx,1.68,front+.074),.035,1.61,.057,0x67371e)
+ if(k%2===1)for(let r of sides)beam(pt(dx,2.056,front+.127),pt(dx+r*gap/7,2.27,front+.127),.021,0xb87b3c)
+ }
+ for(let y of [.17,.85,1.14,2.04,2.431,2.66])box(pt(m,y,front+.116),gap+.11,.064,.125,y===.85||y===2.431?0xc38e43:0x8d4523)
+ for(let y of [.37,.55])box(pt(m,y,front+.117),gap*.81,.076,.126,0xbd723c)
+ }
+ for(let i=0;i<=sections;i++){
+ let x=(door+i*gap)*sign,z=front+.27
+ let p=pt(x,0,z)
+ beam(p,pt(x,3.18,z),.139,pillar)
+ for(let dy of [.14,.43,2.33,2.57]){
+ rod(pt(x,dy,z),pt(x,dy+.09,z),.163,dy===.14?0x566252:0x947244)
+ }
+ b.put('disc','rock',pt(x,.139,z),[.227,.27,.227],0x997e5a)
+ for(let j of sides){
+ beam(pt(x,2.51,z),pt(x+j*.49,2.914,z+.53),.081,0x9e4826)
+ beam(pt(x,2.282,z),pt(x+j*.393,2.914,z+.16),.052,0xa65a2e)
+ box(pt(x+.159*j,2.69,z+.32),.472,.175,.174,0x945637)
+ }
+ box(pt(x,2.814,z+.49),.217,.177,1.19,0xad5939)
+ rod(pt(x,2.784,z+.876),pt(x,2.194,z+.876),.019)
+ lamp(b,pt(x,1.976,z+.876),i===0?.518:.394)
+ if(i%2===1){
+ let a=pt(x-.319,2.752,z+.881),d=pt(x+.319,2.752,z+.881)
+ banner(b,a,d,.053,3)
+ }
+ }
+ // The bronze-edged doorway and the shadowed reveal break up the front wall.
+ let x=sign*door
+ let path=[[x,0],[x,1.67],[x*.85,2.288],[x*.47,2.63],[0,2.773]]
+ for(let k=0;k<3;k++){
+ let curve=path.map(([x,y])=>[...pt(x*(1+k*.061),y*(1+.027*k),front+.282+k*.039),k===0?.135:.052])
+ sweep(b,curve,k===0?0x763b28:k===1?0xaf8849:0x6e4824,k?'bronze':'timber',7,16)
+ }
+ let left=pt(door*sign,1.28,front-.256)
+ box(left,.161,2.477,.751,0xad6c3e)
+ // Curling fascia and carved gable following the wood, in the plane of the eave.
+ let r=w/2+reach,depth=front+reach
+ for(let band of [0,1]){
+ let path=[[0,.97],[.14,.382],[.29,.039],[.58,-.113],[.78,.003],[.94,.44],[1.03,1.024],[1.01,1.19],[.975,.99]].map(([x,h],j)=>[...pt(sign*x*r,3.0+h*cap+band*.077,depth+.076*cos(x*5)),(.118-band*.057)*(1.-j*.066)])
+ sweep(b,path,band?0xdb9a52:0xa04b2a,band?'bronze':'timber',8,24)
+ }
+ // Decorative corbel spirals on the platform edge.
+ for(let i=0;i<3;i++){
+ let cx=w*.326+i*.391,scale=1-i*.123
+ let points=[]
+ for(let j=0;j<21;j++){
+ let a=j*.301,r=(1-j/23)*.56*scale
+ points.push([...pt(sign*(cx+r*cos(a)),-.31+r*sin(a),front+2.47),.051*scale])
+ }
+ sweep(b,points,0xac7841,'bronze',6,23)
+ }
+ }
+ // A real open passage, floor cushions, braziers and backed altar.
+ let width=min(2.84,w*.57)
+ let high=front-1.04
+ box(pt(0,.451,-high),width,.77,.663,0xac6239)
+ box(pt(0,.879,-high),width+.24,.144,.83,0xc99755)
+ box(pt(0,.092,.23),2.29,.041,d-.74,0x8f3232)
+ for(let s of sides){
+ for(let k=0;k<3;k++){
+ let couch=pt(s*(1.718+.4*k),.182,.13)
+ b.put('disc','ceramic',couch,[.329,.194,.331],0x74462e)
+ }
+ for(let j=0;j<2;j++){
+ let pt0=pt(s*(width*.37-j*.23),1.263,-high)
+ rod(pt0,pt0.clone().addScaledVector(up,-.319),.036)
+ lamp(b,pt0,.23)
+ }
+ }
+ crest(b,p.x,p.y+1.892,p.z-high-.275,.62)
+ let L=pt(0,2.48,.31)
+ lamp(b,L,.53)
+ let frontCrest=pt(0,3.135,front+reach+.184)
+ crest(b,frontCrest.x,frontCrest.y,frontCrest.z,lvl===0?.976:.653)
+ for(let j=0;j<31;j++){
+ let dx=pick(sides)*rnd(2.16,w/2+2.3)
+ let q=pt(dx,-.088,front+2.424)
+ if(j%3===0)garden(b,q,rnd(.43,1.18),rnd(.51,3.36))
+ else if(j%3===1)ivyTrail(b,q,rnd(.85,3.6),rnd(.58,1.04),0x648339)
+ }
+ for(let s of sides){
+ let pts=[[w*.24,-.88],[w*.46,-1.34],[w*.57,-.761],[w*.61,-.061],[w*.54,.12]].map(([x,y],i)=>[...pt(x*s,y,front+2.39),.216-i*.031])
+ sweep(b,pts,0xac7b53,'bark',8,21,{ridge:.21,tile:1.53})
+ }
+}
 export function palace(b){
  sanctuary(b)
  let levels=[[22,24.6,14.7,7.2,1],[31.8,18.6,9.3,5.1,1],[40.8,13.2,8.35,4.57,1],[49.5,8.1,12.8,5.67,1],[58.4,3,7,3.2,0]]
@@ -218,7 +337,7 @@ export function palace(b){
  lamp(b,[s*(width/2-.29),y+1.22,front-.13],.51)
  }
  if(on&&z!==22){for(let s of sides){let p=V(s*(w/2+.79),y,z+d/2+.66);b.bar(p,p.clone().addScaledVector(up,3.2),.057,bronze);b.box(p.clone().addScaledVector(up,2.45),[.59,1.53,.044],0x9c3924);b.box(p.clone().addScaledVector(up,1.89),[.6,.064,.055],gold)}}
- if(on)hall(b,V(0,y,z-.54),w,d,1,1,z===22?0x71332b:0x394443,z===22?1.89:1.56)
+ if(on)sanctum(b,V(0,y,z-.54),w,d,levels.findIndex(v=>v[0]===z))
  }
  // Split stairs rise around the occupied halls, then meet at the front landings.
  stair(b,V(0,-2.95,71.8),V(0,3,61.9),3.67,true)

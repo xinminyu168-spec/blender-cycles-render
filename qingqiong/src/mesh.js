@@ -48,6 +48,19 @@ export class Batch{
  constructor(scene,material,label){
  this.group=new T.Group();this.group.name=label||'';scene.add(this.group);this.material=material;this.surfs={};this.instances={};this.lights=[]
  }
+ surround(x,z){
+ const r=hypot(x,z)
+ if(!r)return this
+ let bin=Math.round(16*Math.atan2(x,z)/tau)
+ let key=bin+(r>193?40:0)
+ this.sections??={}
+ if(!this.sections[key]){
+ let l=bin*tau/16,d=r>193?241:127
+ let sub=this.sections[key]=new Batch(this.group,this.material,'远景林带 '+key)
+ sub.group.userData.grove=V(d*sin(l),0,d*cos(l))
+ }
+ return this.sections[key]
+ }
  surf(m='solid'){return this.surfs[m]??=new Surface()}
  put(g,m,p,s,c=0xffffff,q=identity){
  let key=g+'|'+m
@@ -67,6 +80,7 @@ export class Batch{
  }
  glow(p,r,c,k=1){this.lights.push([vec(p),r,tone(c,k)])}
  finish(){
+ if(this.sections)for(let s of Object.values(this.sections))s.finish()
  for(let [m,b] of Object.entries(this.surfs)){
  if(!b.f.length)continue
  let o=new T.Mesh(b.build(),this.material(m));o.userData.owned=true;this.group.add(o)
@@ -77,6 +91,7 @@ export class Batch{
  o.instanceMatrix.array.set(a.mat)
  o.instanceColor=new T.InstancedBufferAttribute(new Float32Array(a.col),3)
  o.computeBoundingSphere()
+ if(['small','leaflet','fern','lotusFlower','tuft','blade1'].includes(a.g)||a.g==='pebble'&&a.m==='leaf')o.layers.set(1)
  this.group.add(o)
  }
  if(this.lights.length){
@@ -101,7 +116,7 @@ export function sweep(b,path,c,material='solid',sides=7,steps=(path.length-1)*3,
  let v=V().crossVectors(a,u).normalize();u=V().crossVectors(v,a).normalize()
  if(last)dist+=last.distanceTo(p)
  last=p
- rings.push({p,u,v,a,r})
+ rings.push({p,u,v,a,r,t,ridge:opts.ridge||0})
  for(let k=0;k<=sides;k++){
  let ang=k*tau/sides,x=cos(ang),y=sin(ang),d=u.clone().multiplyScalar(x).addScaledVector(v,y)
  let w=opts.ridge||0,l=r*(1+w*(.54*sin(5*ang+t*6)+.29*sin(9*ang-t*8)+.32*sin(3*ang-t*3)+.17*sin(16*ang+t*4)))
