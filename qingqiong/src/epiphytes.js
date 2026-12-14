@@ -59,10 +59,11 @@ function cambium(b,arm,s,outer=false){
  }
  }
 }
-export function continuation(b,rings,s){
+export function continuation(b,rings,s,above){
  const w=s<0
  srand(w?51174:811536)
  cambium(b,rings,s)
+ b=above||b
  // The lower limb is a graft between the sun-tree and a neighbouring tree.
  // It thickens beyond the final roof, curves away and rejoins its parent.
  let path=(w?

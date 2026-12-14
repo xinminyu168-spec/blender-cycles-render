@@ -49,10 +49,19 @@ h1,h2{font:500 clamp(24px,2.45vw,44px)/1.24 var(--serif);letter-spacing:.15em;ma
 #indicator{top:37px;color:var(--gold);display:flex;align-items:center;gap:11px;font-size:12px}
 #indicator:not(:empty):before,#indicator:not(:empty):after{content:"";width:5px;height:5px;transform:rotate(45deg);border:1px solid}
 #loader{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 41%,#1b3934,#041213 75%);transition:opacity .72s;z-index:5;color:var(--gold)}
-#loader .seal{width:78px;height:88px;margin-bottom:24px}
-#loader .line{width:164px;height:1px;margin:28px 0 18px;background:#ddd3aa40;position:relative;overflow:hidden}
+#loader{pointer-events:auto;--loaded:0%;isolation:isolate;overflow:hidden}
+#loader:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(180deg,#04161858,#06181517 38%,#03150f78 70%,#010c0ded),radial-gradient(ellipse,#011b1dab,transparent 65%),var(--cover);background-size:cover;background-position:center}
+#loader .seal{width:61px;height:69px;margin-bottom:16px;filter:drop-shadow(0 3px 12px #062220)}
+.opening{display:flex;align-items:center;flex-direction:column;width:min(520px,98vw);text-shadow:0 2px 16px #000,0 1px 7px #0008}
+#loader h2{font-size:clamp(34px,4.4vw,56px);margin:11px 0 8px 10px;font-weight:500;letter-spacing:.244em;color:#fff5d8}
+.byline{font:500 12px/1.6 serif;letter-spacing:.45em;margin-left:6px}
+#counts{font-size:11px;letter-spacing:.152em;min-height:1.6em;margin-top:6px;opacity:.89;color:#d9eacb;font-variant-numeric:tabular-nums}
+#retry{margin-top:19px;color:#f3ebce;border:1px solid #e4d6a66b;padding:10px 25px;border-radius:28px;background:#091f17bc}
+#loader .line i{position:absolute;width:var(--loaded);background:#efd397;left:0;top:0;height:100%;transition:width .33s}
+#loader[data-error] .line:after{display:none}
+#loader .line{width:223px;height:2px;margin:28px 0 18px;background:#ddd3aa40;position:relative;overflow:hidden}
 #loader .line:after{position:absolute;content:"";width:55%;height:100%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:slide 1.6s infinite ease-in-out}
-#progress{max-width:85%;line-height:1.84;color:#d0dacf;font-size:12px;letter-spacing:.19em;margin:0;text-align:center}
+#progress{max-width:85%;line-height:1.84;color:#e2eedc;font-size:12px;letter-spacing:.19em;margin:0;text-align:center}
 @keyframes slide{from{left:-55%}to{left:100%}}
 dialog{background:linear-gradient(150deg,#152c28f8,#091717f7);color:var(--ivory);border:var(--line);border-radius:22px;padding:0;max-height:min(85dvh,760px);width:min(410px,92vw);scrollbar-width:thin;box-shadow:0 18px 90px #03110e8c}
 dialog::backdrop{background:#00131251;backdrop-filter:blur(4px)}

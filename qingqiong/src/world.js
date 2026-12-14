@@ -1,6 +1,7 @@
-import {T,V,Batch,up,PI,tau,rot,max,min,ss,clamp,rnd,circle,srand,hypot,mix,abs,floor,clearGroup} from './mesh.js'
-import {W,D,L,landmarks,landNames,water,dist,height,meshHeight,groundTile,cliffRing,reliefMap,onLand} from './land.js'
+import {T,V,Batch,up,PI,tau,shapes,cos,sin,fbm,ns,hash,tone,pick,rot,max,min,ss,clamp,rnd,circle,srand,hypot,mix,abs,floor,clearGroup} from './mesh.js'
+import {reserveStreets,W,D,L,landmarks,landNames,water,dist,height,meshHeight,groundTile,cliffRing,reliefMap,onLand} from './land.js'
 import {forestTiles,nearForest,forestFloor,titans,highWoods,leafColor} from './forest.js'
+import {wholeCity} from './rings.js'
 import {towns,market} from './district.js'
 import {moonfield,echo,blight,waterfall,gorge} from './habitats.js'
 import {plume,fern,broad,flowers} from './leaf.js'
@@ -15,38 +16,67 @@ const sights=[
  ['千屋藤城','藤城层','枝间悬街',[807,163,-374],[682,89,-500],42,[781,146,-376],[701,90,-496],1],
  ['月语花海','幽谷层','白花月下开放',[-1058,4.25,472],[-1061,4.8,446],55,[-1063,3.16,466],[-1060,4.16,448],1],
  ['幽谷深处','幽谷层','灵光菇群落',[-194,5.5,911],[-195,7.3,877],60,[-196,4.5,897],[-195,6,870],1],
- ['垂天瀑','幽谷层','雷季飞瀑',[-1229,22,-575],[-1241,31,-693],54,[-1254,13,-614],[-1246,30,-725],0],
+ ['垂天瀑','幽谷层','雷季飞瀑',[-1230.71,9.66,-554.31],[-1240,28.36,-699.11],59,[-1254,9.721,-612],[-1247,30,-707],0],
  ['枯黄林带','幽谷层','紫色树液',[1434,27.9,547],[1427,32,516],60,[1425,24.9,536],[1429,28,517],0],
  ['忘语之根','幽谷层','青穹鹿影',[-501,10.4,-363],[-505,11.8,-381],58,[-510,9.4,-364],[-504,11,-380],1],
- ['云上青穹','冠层','三千丈之上',[601,10286,1004],[0,10017,0],54,[336,10219,928],[0,10010,0],0],
+ ['云上青穹','冠层','三千丈之上',[601,10286,1004],[0,9927,0],52,[336,10219,928],[0,9887,0],0],
  ['林海全景','苍穹林海','俯瞰四千米林带',[-355,620,937],[115,94,-129],52,[-269,566,841],[117,109,-127],0],
- ['万藤河床','幽谷层','潜入光鳞鱼群',[182,-19.97,416],[173,-16.75,417],69,[178,-18.15,416],[165,-14.94,420],0]
+ ['万藤河床','幽谷层','潜入光鳞鱼群',[182,-19.97,416],[173,-16.75,417],69,[178,-18.15,416],[165,-14.94,420],0],
+ ['萤灯巷','藤城层','双层环街与吊桥',[706.004,87.554,-334.756],[708.76,88.439,-323.731],61,[708.184,87.833,-329.253],[710.15,88.07,-323.66],0]
 ]
 const labels=['temple','market','moon','gorge','pool','blight','echo','port'],indices=[1,2,4,5,6,7,8,0]
 function skyGrove(b){
  srand(1036)
- for(let j=0;j<29;j++){
- let a=tau*j/29,range=rnd(171,650)
- let q=circle(range,a,rnd(9906,9968)),p=V(0,rnd(9681,9841),-12)
- let m=p.clone().lerp(q,.37);m.y+=62
- limb(b,[[...p,21],[...m,14],[...q,2.37]],13,14)
- for(let k=0;k<19;k++){
- let tip=q.clone().add(circle(rnd(21,119),k*2.4,rnd(-32,13)))
- let r=rnd(43,128)
- tip.y=min(10000-r*.37,tip.y)
- b.bar(m,tip,5.22,0x693d26,'solid','cone')
- b.put('dome','canopy',tip,[r*.84,.239*r,r*.84],leafColor(.04))
- for(let k=0;k<5;k++){
- let a=2.4*k+j,q=tip.clone().add(circle(r*.55,a,r*.25))
- b.put('card','leaves',q,[r*1.51,r*1.4,1],leafColor(.03),rot(1.37,a,.05))
+ // Overlapping porous sprays terminate a hierarchy of smaller forks. The
+ // broken silhouettes replace the disk-like far crowns at this altitude.
+ const tint=[0x789942,0x4d7841,0x83aa40,0x5b844a,0x6b9842,0x658f3d,0x8dab47,0x436e41]
+ for(let j=0;j<4;j++){
+ let g=new T.SphereGeometry(1,26,17),v=g.attributes.position
+ for(let i=0;i<v.count;i++){
+ let x=v.getX(i),y=v.getY(i),z=v.getZ(i)
+ let a=fbm(3.31*x+1.48*z+j*23.4,2.81*y+1.66*z)
+ let b=ns(9.841*x+2.492*y,6.317*z+j*3.47)
+ let r=1.+.39*a+.12*b
+ v.setXYZ(i,x*r,y*r+.441*a+.22*b,z*r)
  }
- plume(b,tip,r*1.28,r*.62,leafColor(.09),1)
+ g.computeVertexNormals()
+ shapes['cloudtree'+j]=g
+ }
+ function tuft(p,r,slot){
+ let v=tone(pick(tint),rnd(.814,1.202))
+ b.put('cloudtree'+(slot%4),'canopy',p,[r*.836,r*.429,r*.752],tone(v,.646),rot(.118,rnd(0,tau),.203*hash(slot,2)))
+ for(let j=0;j<10;j++){
+ let a=j*2.4,s=r*rnd(.33,.59),d=j?rnd(.293,.946):.077
+ let q=p.clone().add(circle(r*d,a,r*(.511-.346*d+.136*hash(slot+1,j))))
+ b.put('card','leaves',q,[s*2.796,s*2.267,1],tone(v,rnd(.843,1.226)),rot(rnd(.316,1.314),a,.314))
+ b.put('card','leaves',q,[s*2.371,s*1.624,1],tone(v,rnd(.861,1.13)),rot(1.483,a+1.74,.614))
  }
  }
- for(let j=0;j<20;j++){
- let p=circle(rnd(13,113),2.39*j,9981)
- limb(b,[[0,9880,-16,17],[...p,1.7]],9,8)
- plume(b,p,52,23,0x89ae40,1)
+ for(let j=0;j<34;j++){
+ let a=tau*j/34,range=rnd(341,783)
+ let q=circle(range,a,rnd(9821,9876)),p=V(0,rnd(9451,9696),-12)
+ let m=p.clone().lerp(q,.417);m.y+=rnd(27,97)
+ limb(b,[[...p,22],[...m,13],[...q,3.07]],13,14)
+ for(let k=0;k<13;k++){
+ let tip=q.clone().add(circle(rnd(54,186),k*2.4,rnd(-47,68)))
+ let r=rnd(34,86)
+ tip.y=min(9993-r,tip.y)
+ let elbow=m.clone().lerp(tip,.757);elbow.y-=62
+ limb(b,[[...m,6.61],[...elbow,4.731],[...tip,2.182]],6,9)
+ tuft(tip,r,k)
+ for(let t=0;t<4;t++){
+ let v=tip.clone().add(circle(r*rnd(.674,1.57),t*2.4+j,rnd(-.43,.76)*r))
+ v.y=min(9998-.84*r,v.y)
+ b.bar(elbow,v,2.447,0x623a26,'bark','cone')
+ tuft(v,r*rnd(.477,.831),19*j+3*t+k)
+ }
+ }
+ }
+ for(let j=0;j<213;j++){
+ let r=rnd(12,481),p=circle(r,2.39*j,9946-r*.227+rnd(-11,27)),root=V(0,rnd(9673,9887),-12)
+ let bend=root.clone().lerp(p,.667);bend.y-=46
+ limb(b,[[...root,12],[...bend,6],[...p,1.32]],9,8)
+ tuft(p,Math.min(9999-p.y,rnd(41,86)),j)
  }
 }
 // The close pass streams in concentric bands. A budget of one ordinary tile per
@@ -70,10 +100,11 @@ export async function buildWorld(app,core){
  const waterway=create('渡口',riverbanks)
  const crossingView=create('万藤水道',crossing)
  await progress('正在连接树冠')
- const trees=forestTiles(app),high=create('古木林',highWoods),tall=create('千丈林',titans),sky=create('青穹顶',skyGrove)
+ const residents=towns()
+ reserveStreets(residents)
+ const trees=forestTiles(app),high=create('古木林',highWoods),sky=create('青穹顶',skyGrove),tall=create('千丈林',titans)
  await progress('正在点亮藤城')
- let residents
- const city=create('悬居群',b=>residents=towns(b))
+ const city=wholeCity(app,residents)
  let special=[]
  for(let [tag,make] of Object.entries({market:b=>market(b,residents),moon:moonfield,gorge,blight,pool:waterfall,echo})){
  await progress('正在布置'+landNames[tag])
@@ -139,6 +170,7 @@ export async function buildWorld(app,core){
  high.visible=y<1620;rim.visible=y<2500;sky.visible=y>4900
  tall.visible=y>156||range>170
  city.visible=y<872&&dist(x,z,'market')<1620
+ city.update(pos)
  for(let {g,tag} of special)g.visible=dist(x,z,tag)<(tag==='pool'?662:tag==='market'?721:325)&&y<481
  for(let {g,x:tx,z:tz} of trees)g.visible=(alt>151||hypot(tx-x,tz-z)<1210)&&y<1841
  streamTiles(pos,alt)

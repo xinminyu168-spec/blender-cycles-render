@@ -3,17 +3,31 @@
 // top retain their depth when the observer goes behind or above the tree.
 import {V,T,min,max,abs,ss,ns,mix,sin,cos} from './mesh.js'
 const P=V(),A=V(),E=V(),R=V(),dir=V(),axis=V(),u=V(),w=V(),q=new T.Quaternion()
+// The large buttresses end at the first storey. The two rear leaders
+// taper before dividing. Apply the same profile above and below a hidden
+// layer cut so the joint never shows an abrupt step from overhead.
+export function crook(b){
+ let p=b.surfs.bark?.p
+ if(!p)return
+ for(let i=0;i<p.length;i+=3){
+ let x=p[i],y=p[i+1],z=p[i+2]
+ let f=ss(29.43,42.86,y)*ss(59.164,49.1,y)*ss(31,17,abs(x))
+ p[i]=x*(1-f*(.366+.061*sin(.84+.36*y)))-.491*f
+ p[i+2]=z+f*(1.41*sin(.149*x+.16*y)-1.973)
+ }
+}
 function grow(x,y,z,bud=0){
  if(y<29.44||y>94.)return P.set(x,y,z)
- const f=ss(30,42,y)*ss(61,46,y)*ss(40.3,15,abs(x))
- x*=1.-.298*f
+ const f=ss(30,42,y)*ss(59,48,y)*ss(40.3,15,abs(x))
+ x*=1.-.359*f
  const upper=ss(44.,63.,y)*ss(89,75,y)
  x=x*(1-upper*(.071+.036*ss(11,44,x)))-1.426*upper
  const radial=ns(x*.089,z*.136)+.216*ns(x*.343,z*.52)
  const cap=70.97-.585*(z-20)-.00533*x*x-.031*x+1.377*radial
  // Air below the upturned lower limbs. Retain weight at their origin.
  const rise=ss(9.,23.74,x)*ss(43.,27.,x)*ss(43.57,49.46,y)*ss(62.5,55.1,y)
- y+=rise*4.457+upper*.456*sin(.324*x+.18*z)
+ y+=rise*4.77+upper*(.599*sin(.324*x+.18*z)+.884*sin(.462*x+.11*z))
+ y+=ss(46,59,y)*ss(86,72,y)*(1.39*ss(32,13,abs(x-1))-.792*ss(34,44,-x))
  let limit=Math.max(51.18,cap-bud)
  const band=ss(50,58,y)*ss(86,74.91,y)
  // Smooth finite radius, a little growth past the mean profile at the edge.

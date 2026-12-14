@@ -25,6 +25,21 @@ export function chooseShapes(foliage){
  add(s.taper,new T.CylinderGeometry(.52,1,1,4),2.15,true)
  add(s.blob,s.pebble,4.31,false)
  add(s.ball,new T.SphereGeometry(1,6,4),5.7,false)
+ if(s.lotus)add(s.lotus,grid(s.lotus,[0,3,5,8,10,13,15,18,20,23,25,28,30,33,35,38,40],[0,2,5],41),28.)
+ if(s.lotusFlower){
+ let a=s.lotusFlower,ids=[]
+ for(let k=0;k<18;k++){
+ let offset=k*63
+ for(let i=0;i<6;i+=2)for(let j=0;j<8;j+=2){
+ let t=offset+i+j*7
+ ids.push(t,t+2,t+14,t+2,t+16,t+14)
+ }
+ }
+ let g=new T.BufferGeometry()
+ for(let [name,b] of Object.entries(a.attributes))g.setAttribute(name,b)
+ g.setIndex(ids)
+ add(a,g,21.)
+ }
  add(s.cap,grid(s.cap,[0,3,6,9,12,15,18,21,24],[0,2,4,6,8,9],25),10.6)
  for(let j=0;j<4;j++){
  let g=s['stone'+j]

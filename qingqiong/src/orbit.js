@@ -7,9 +7,11 @@ export function panorama(app,world,note){
  let active=false,spin=false,pivot=V(0,28,10),aim=pivot.clone(),theta=.28,az=theta,phi=.43,alt=phi,radius=151,zoom=radius
  let remaining=0,cut=false,section=false
  const cap=crossSection(app)
- const groves=[]
- app.scene.traverse(o=>{if(o.userData.grove)groves.push(o)})
+ const groves=[],strata=[]
+ app.scene.traverse(o=>{if(o.userData.grove)groves.push(o);if(o.userData.stratum)strata.push(o)})
  function cull(eye){
+ let isolate=active&&(!world||hypot(pivot.x,pivot.z)<115&&pivot.y<122&&radius<369)
+ let overhead=isolate&&phi>.885&&radius>78
  let dir=eye.clone().sub(pivot);dir.y=0
  let range=dir.length()
  dir.normalize()
@@ -17,16 +19,24 @@ export function panorama(app,world,note){
  let offset=o.userData.grove.clone().sub(pivot)
  let close=eye.clone().sub(o.userData.grove);close.y=0
  let along=offset.dot(dir)
- o.visible=!active||range<42||along<50||close.length()>range*.79+62
+ o.visible=!isolate||radius<39||(!overhead&&along<33&&close.length()>76)||overhead&&hypot(offset.x,offset.z)>165&&close.length()>104
+ }
+ for(let o of strata){
+ let {stratum:s,root}=o.userData
+ if(!isolate){o.visible=true;continue}
+ if(s==='upper')o.visible=radius<63&&phi<.157
+ if(s==='saplings')o.visible=radius<87||phi>.631
+ if(s==='crown')o.visible=!cut
+ if(s==='sentinel')o.visible=!overhead&&(radius<69||root.clone().sub(pivot).dot(dir)<31)
  }
  app.u.orbitSpan.value=active?radius:0
  }
  function reset(){
- pivot.set(0,29,12)
+ pivot.set(0,world?29:47,world?12:11)
  aim.copy(pivot)
- theta=az=.257
- phi=alt=.299
- zoom=radius=world?393:180
+ theta=az=world?.257:-.212
+ phi=alt=world?.299:1.082
+ zoom=radius=world?393:245
  if(camera.aspect<1.02)zoom=radius*=1.42
  }
  function orbitLegend(){
@@ -68,8 +78,8 @@ export function panorama(app,world,note){
  function setCut(v){
  section=false;$('slicer').hidden=true;$('cutTree').setAttribute('aria-pressed','false')
  cut=v;orbitLegend()
- cap(v?44:20000)
- app.u.slice.value=v?44:20000
+ cap(20000)
+ app.u.slice.value=20000
  $('cutaway').setAttribute('aria-pressed',String(v))
  }
  function spinMode(v){
@@ -95,8 +105,10 @@ export function panorama(app,world,note){
  $('cutaway').onclick=()=>setCut(!cut)
  $('vertical').onclick=()=>{
  if(section){alt=PI*.4997;az=0;return}
- alt=PI*.4997;az=0;zoom=max(zoom,world?370:138)
- if((!world||aim.y<45)&&hypot(aim.x,aim.z)<93)setCut(true)
+ alt=PI*.4997;az=theta+Math.atan2(-sin(theta),cos(theta));spinMode(false)
+ if(!world||(aim.y<75&&hypot(aim.x,aim.z)<113)){
+ aim.set(0,36,10);zoom=254*max(1,Math.pow(.969/camera.aspect,.83));setCut(false)
+ }else zoom=max(zoom,370)
  }
  function focus(x,y){
  const rect=app.renderer.domElement.getBoundingClientRect()
@@ -140,7 +152,7 @@ export function panorama(app,world,note){
  theta=mix(theta,az,k);phi=mix(phi,alt,k);radius=mix(radius,zoom,k)
  let p=camera.position
  p.set(sin(theta)*cos(phi),sin(phi),cos(theta)*cos(phi)).multiplyScalar(radius).add(pivot)
- p.y=max(-11.6,p.y)
+ p.y=(!world&&radius>72&&aim.y>6?max(11+min(27,(radius-72)*.275),p.y):max(-11.6,p.y))
  cull(p)
  camera.lookAt(pivot);camera.rotation.reorder('YXZ')
  }

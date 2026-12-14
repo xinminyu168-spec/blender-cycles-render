@@ -5,7 +5,7 @@ export function clusterTexture(near){
  srand(near?1911:761)
  const cn=document.createElement('canvas'),s=near?512:768
  cn.width=cn.height=s
- let ctx=cn.getContext('2d');ctx.scale(s/1024,s/1024)
+ let ctx=cn.getContext('2d',{willReadFrequently:true});ctx.scale(s/1024,s/1024)
  function shoot(x,y,a,len,depth,width){
  let dx=sin(a),dy=-cos(a),p=x+dx*len,q=y+dy*len
  ctx.strokeStyle=near?'#756855':'#666355';ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(p,q);ctx.stroke()

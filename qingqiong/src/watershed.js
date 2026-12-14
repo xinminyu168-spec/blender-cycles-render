@@ -3,7 +3,7 @@
 import {T,Batch,Surface,V,tau,PI,up,rot,clamp,min,max,mix,ss,circle,abs,sin,cos,hypot,srand,rnd,pick,ns,floor,shapes,tone,blend,exp,clearGroup} from './mesh.js'
 import {height,water,river,stream} from './land.js'
 import {floorY} from './valley.js'
-import {waterRange,tide} from './basin.js'
+import {poolRange as waterRange,tide} from './basin.js'
 
 function grow(){
  if(shapes.ribbon)return
@@ -143,6 +143,29 @@ function minnows(app,bed,datum,schools){
  q.addScaledVector(avoid,push*1.18)
  u+=Math.atan2(avoid.x*cos(u)-avoid.z*sin(u),avoid.x*sin(u)+avoid.z*cos(u))*push
  }
+ // A shoal opens around a larger fish. Near neighbours share its
+ // direction as they reform in the slipstream.
+ if(datum===tide&&app.koi){
+ for(let a of app.koi){
+ if(a.s<.72)continue
+ let dx=q.x-a.p.x,dz=q.z-a.p.z,dy=q.y-a.p.y
+ let radius=1.516*a.s,d2=dx*dx+dy*dy+dz*dz
+ if(d2>radius*radius)continue
+ let push=ss(radius*radius,.083,d2)*(.81+.169*a.velocity)
+ q.x+=dx*push;q.z+=dz*push
+ q.y+=dy*.461*push
+ let turn=Math.atan2(dx*cos(u)-dz*sin(u),dx*sin(u)+dz*cos(u))
+ u+=turn*push
+ }
+ }
+ for(let predator of app.waders||[]){
+ let x=q.x-predator.x,z=q.z-predator.z
+ let d=hypot(x,z,(predator.y-q.y)*.581)
+ if(d>2.373)continue
+ let fear=ss(2.373,.382,d)
+ q.x+=x*fear;q.z+=z*fear;q.y-=.817*fear
+ u+=Math.atan2(x*cos(u)-z*sin(u),x*sin(u)+z*cos(u))*fear
+ }
  let touch=app.u.impulse.value,age=t-touch.z
  if(age>0&&age<4){
  let dx=q.x-touch.x,dz=q.z-touch.y
@@ -166,9 +189,13 @@ export function watershed(app){
  let a=2.399*j,d=rnd(7.9,16.1)
  patch(local,-49+cos(a)*1.08*d,32+sin(a)*.86*d,floorY,tide,rnd(.4,1.59))
  }
+ for(let j=0;j<111;j++){
+ let a=j*2.399,d=rnd(.32,.742)
+ patch(local,61+22*d*cos(a),-19+25*d*sin(a),floorY,tide,rnd(.31,1.14))
+ }
  const bed=local.finish()
  const glints=drift(app)
- const close=minnows(app,floorY,tide,[[-46,43,-7.79,3.74,33,1],[-59,36,-6.16,2.11,21,.89],[-44,19,-6.83,6.28,31,1.29],[-63,24,-7.65,3.69,19,1.67]])
+ const close=minnows(app,floorY,tide,[[-46,43,-7.79,3.74,33,1],[-59,36,-6.16,2.11,21,.89],[-44,19,-6.83,6.28,31,1.29],[-63,24,-7.65,3.69,19,1.67],[63,-16,-6.19,2.66,21,1.2],[57,-19,-6.96,4.113,27,1.4],[65,-21,-5.63,5.31,14,1.55]])
  const region=app.u.regional.value
  let far,visible=new Map()
  if(region){
@@ -184,7 +211,7 @@ export function watershed(app){
  }
  return (time,pos)=>{
  const rainPool=waterRange(pos.x,pos.z)<1.17
- bed.visible=hypot(pos.x+49,pos.z-32)<76&&pos.y<25
+ bed.visible=waterRange(pos.x,pos.z)<2.412&&pos.y<25
  glints(pos,rainPool?tide:region?water:-3000)
  close(time,pos)
  if(!region)return

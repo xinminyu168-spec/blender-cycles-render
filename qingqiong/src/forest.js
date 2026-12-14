@@ -1,5 +1,5 @@
 import {T,V,Batch,Surface,up,srand,rnd,ns,fbm,hash,ss,mix,tone,blend,abs,cos,sin,hypot,PI,tau,min,max,clamp,exp,floor,circle,rot,pick,shapes,align,sweep} from './mesh.js'
-import {water,dist,sick,height,onLand,treeAt,L,W,D} from './land.js'
+import {overStreet,water,dist,sick,height,onLand,treeAt,L,W,D} from './land.js'
 import {plume,fern,broad,flowers,fungus,sapling} from './leaf.js'
 import {limb,vine} from './tree.js'
 import {bridge,lamp} from './city.js'
@@ -134,7 +134,7 @@ export function highWoods(b){
  srand(67139)
  for(let ix=-10;ix<10;ix++)for(let iz=-6;iz<6;iz++){
  let x=(ix+rnd(.14,.85))*217,z=(iz+rnd(.17,.86))*216
- if(hypot(x,z)<315||hypot(x-154,z-404)<156||x>300&&x<1060&&z< -203&&z> -760||Object.keys({market:1,pool:1,moon:1,echo:1,blight:1,gorge:1}).some(k=>dist(x,z,k)<183))continue
+ if(overStreet(x,z,31)||hypot(x,z)<315||hypot(x-154,z-404)<156||x>300&&x<1060&&z< -203&&z> -760||Object.keys({market:1,pool:1,moon:1,echo:1,blight:1,gorge:1}).some(k=>dist(x,z,k)<183))continue
  let y=height(x,z)
  if(y<water||rnd()<.25)continue
  ancient(b,x,z,y,rnd(145,358),rnd(8.2,21),sick(x,z))
@@ -145,7 +145,7 @@ export function titans(b){
  // A handful of ancient trees break through the lower cloud layer.
  for(let j=0;j<47;j++){
  let p=circle(rnd(780,1950),j*2.4)
- if((p.z>80&&p.x>-974&&p.x<545)||abs(p.z)>1190||abs(p.x)>1940||dist(p.x,p.z,'blight')<204||dist(p.x,p.z,'pool')<189||dist(p.x,p.z,'moon')<198||dist(p.x,p.z,'market')<180)continue
+ if(overStreet(p.x,p.z,121)||(p.z>80&&p.x>-974&&p.x<545)||abs(p.z)>1190||abs(p.x)>1940||dist(p.x,p.z,'blight')<204||dist(p.x,p.z,'pool')<189||dist(p.x,p.z,'moon')<198||dist(p.x,p.z,'market')<180)continue
  let y=height(p.x,p.z),h=rnd(820,3170)
  ancient(b,p.x,p.z,y,h,h*.012,sick(p.x,p.z))
  }
@@ -153,7 +153,8 @@ export function titans(b){
  let trunk=[]
  for(let i=0;i<=50;i++){
  let t=i/50
- trunk.push([31*sin(t*27),350+t*9562,-18+41*sin(t*14),13+27*sin(PI*t)**.62])
+ let upper=ss(.906,.974,t)
+ trunk.push([31*sin(t*27)*(1-upper),350+t*9562,-12+(41*sin(t*14)-6)*(1-upper),13+27*sin(PI*t)**.62+13*upper])
  }
  limb(b,[[0,-9,-14,19],[0,94,-12,12.7],...trunk],26,161,.23)
  for(let i=0;i<72;i++){
@@ -166,7 +167,19 @@ export function titans(b){
  let q=end.clone().add(circle(D*rnd(.05,.31),j*2.4,D*rnd(.04,.15)))
  b.bar(mid,q,4.91,0x583b28,'solid','taper')
  let r=D*rnd(.13,.27)
- b.put('dome','canopy',q,[r*.72,r*.24,r*.72],leafColor(.023))
+ let fresh=leafColor(.023)
+ if(q.y<7352)b.put('dome','canopy',q,[r*.72,r*.24,r*.72],fresh)
+ else{
+ for(let m=0;m<7;m++){
+ let offset=circle(r*(m?.53:0),m*2.4+j,r*.14*hash(j,m))
+ let c=q.clone().add(offset),a=r*(m?.36:.47)
+ b.put('cloudtree'+m%4,'canopy',c,[a,a*.447,a],tone(fresh,.731+.266*hash(m+37,j)))
+ for(let h=0;h<8;h++){
+ let v=c.clone().add(circle(a*.69,h*2.4,a*(.344+.248*hash(m,h))))
+ b.put('card','leaves',v,[a*1.21,a*1.016,1],tone(fresh,.91+.142*hash(h,j)),rot(1.264,h*2.401,m*.746))
+ }
+ }
+ }
  plume(b,q,r*1.44,r*.55,leafColor(.03),1)
  }
  }

@@ -2,6 +2,7 @@
 // The inner wing drives the stroke. Wrists follow, and the longest primaries
 // bend last. The path tangent supplies yaw and pitch, curvature supplies roll.
 import {T,V,Surface,mix,ss,up,PI,tau,clamp,rnd,srand,rot,cos,sin,max,min,abs,hypot,align,tone,blend,circle,sweep,shapes} from './mesh.js'
+import {swallows} from './swallows.js'
 function crane(){
  let g=new Surface()
  let white=0xfff6dd,black=0x212435,red=0xad2916
@@ -56,7 +57,7 @@ function crane(){
  return g.build()
 }
 export function birds(app){
- const shape=crane()
+ const shape=crane(),skimming=swallows(app)
  const material=new T.ShaderMaterial({uniforms:app.u,vertexColors:true,side:T.DoubleSide,vertexShader:`
  uniform float clockT;varying vec3 C;varying vec3 worldPos;
  void main(){
@@ -90,22 +91,25 @@ export function birds(app){
  }`})
  let lists=[
  [5,1.19,(t,i)=>V(46*sin(t*.18+.07),13.41+sin(t*.62)*2.32+i*.25,79.4+9.71*cos(t*.18)+2.076*sin(t*.67))],
- [8,1.03,(t,i)=>V(58*sin(t*.131-2.09),36.6+3.43*cos(t*.29)+i*.21,36.57+15.39*cos(t*.131-2.09))],
- [4,.934,(t,i)=>V(-49+16.85*sin(t*.281-.327),.73+1.14*sin(t*.682)+1.43*cos(t*.281-.327),31+12.71*cos(t*.281-.327))],
- [3,.817,(t,i)=>V(-50+21.59*sin(t*.262+1.776),5.24+1.07*sin(t*.94),25+12.3*cos(t*.262+1.776))],
- [7,1.61,(t,i)=>V(71*sin(t*.124+.73),76.8+3.41*cos(t*.38),42+14*cos(t*.124+.73))],
- [4,1.071,(t,i)=>V(38+17*sin(t*.251+.14),7.4+1.23*cos(.68*t),16.69+9.7*cos(t*.251+.14))]
+ [8,1.03,(t,i)=>V(53.21*sin(t*.131-2.09),36.62+2.43*cos(t*.29)+i*.21,46.26+11.78*cos(t*.131-2.09))],
+ [4,.934,(t,i)=>V(-48.82+14.34*sin(t*.361-.327),-.41+.906*sin(t*.682)+1.63*cos(t*.361-.327),31.52+14.27*cos(t*.361-.327))],
+ [3,.817,(t,i)=>V(-49.43+14.491*sin(t*.412+1.776),5.24+1.07*sin(t*.94),29.66+15.32*cos(t*.412+1.776))],
+ [7,1.61,(t,i)=>V(57*sin(t*.146+.73),80.8+3.41*cos(t*.38),59.79+13.34*cos(t*.146+.73))],
+ [4,1.071,(t,i)=>V(47+10.7*sin(t*.357+.14),8.97+1.23*cos(.68*t),44.213+8.37*cos(t*.357+.14))]
  ]
  if(document.body.dataset.world==='1')lists.push(
  [7,1.47,(t,i)=>V(155+49*sin(t*.16+1.22),27.43+2.95*sin(.38*t),400+28*cos(t*.16+1.22))],
+ [12,1.934,(t,i)=>V(538+74*sin(t*.164),10254+2.13*sin(t*.56+i*.27),896+36*cos(t*.164))],
  [9,3.7,(t,i)=>V(396+148*sin(t*.079),10156+13*sin(.16*t),673+57*cos(t*.079))],
  [8,1.19,(t,i)=>V(-1239+47*sin(t*.161),24+3*cos(t*.69),-632+34*cos(t*.161))])
+ const waders=app.waders=[],positions=app.flocks=[]
  let groups=lists.map(([count,size,path])=>{
  let o=new T.InstancedMesh(shape,material,count);o.frustumCulled=false;o.castShadow=true;app.scene.add(o)
  return {o,count,size,path}
  })
  let m=new T.Matrix4(),v=V()
  return (time,eye)=>{
+ waders.length=0;positions.length=0
  for(let {o,count,size,path} of groups){
  o.visible=eye.distanceTo(path(time,0))<(size>2?1409:392)
  if(!o.visible)continue
@@ -113,15 +117,18 @@ export function birds(app){
  let j=Math.ceil(i*.5),t=time-j*.266+.056*cos(i)
  let p=path(t,i),dir=path(t+.12,i).sub(p).normalize()
  let lateral=V(dir.z,0,-dir.x).normalize()
- p.addScaledVector(lateral,(i%2?-1:1)*j*1.868)
+ p.addScaledVector(lateral,(i%2?-1:1)*j*(1.821*size+.229*cos(i+time*.228)))
  p.y+=.374*sin(i+time*.463)+.35*j
  const future=path(t+.5,i).sub(path(t+.42,i)).normalize()
  let bank=clamp((future.x*dir.z-future.z*dir.x)*2.1,-.54,.54)
  let q=rot(-Math.asin(clamp(dir.y,-1,1)),Math.atan2(dir.x,dir.z),-bank)
  v.setScalar(size*(1+.136*sin(i*4.32)))
+ positions.push(p)
+ if(p.x< -25&&p.x> -78&&p.y<2.1)waders.push(p)
  o.setMatrixAt(i,m.compose(p,q,v))
  }
  o.instanceMatrix.needsUpdate=true
  }
+ skimming(time,eye)
  }
 }

@@ -87,8 +87,11 @@ function woodland(b,ground,regional){
  let x=rnd(-107,107),z=rnd(72,regional?165:235)
  if(z<137&&abs(x)<(132-z)*1.097+12||abs(x-turn(z))<8.7)continue
  let q=ground(x,z,-.478),g=b.surround(x,z),r=rnd(.49,3.68)
- g.put('pebble','rock',q,[r*1.47,r*1.21,r],tone(pick([0x687235,0x8c8745,0x819045]),rnd(.74,1.131)),rot(.184,rnd(0,6.28),.187))
- plume(g,q.addScaledVector(up,r*.87),r*1.941,r*1.26,pick(forest),0)
+ let slope=ss(-.416,.693,ns(x*.066,z*.054)),amt=ss(.014,.86,ns(x*.31,z*.18))
+ let h=r*(.069+slope*.434+amt*.433)
+ let c=tone(pick([0x697056,0x938966,0x71714a]),rnd(.74,1.131)),a=rnd(0,6.28)
+ if(h>.491)g.put('pebble','rock',q,[r*(1.01+amt),h,r*.779],c,rot(.191*cos(i),a,.219*sin(i)))
+ plume(g,q.addScaledVector(up,h*.816+.36),r*(1.29+amt),r*(1.019+slope*.41),pick(forest),0)
  }
 }
 export function lanternPath(b,ground,regional){

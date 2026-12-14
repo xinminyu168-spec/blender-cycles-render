@@ -3,7 +3,7 @@ import {water,dist,height,onLand,landmarks} from './land.js'
 import {plume,fern,broad,flowers,fungus,sapling} from './leaf.js'
 import {limb,vine} from './tree.js'
 import {bridge,lamp,hall,deck} from './city.js'
-import {curtain,explorer} from './valley.js'
+import {explorer} from './valley.js'
 const signs=[-1,1]
 function stone(b,p,r,h,color=0x848567){
  b.put('stone'+floor(rnd(0,4)),'rock',p,[r,h,r*rnd(.69,1.35)],tone(color,rnd(.74,1.11)),rot(rnd(-.16,.16),rnd(0,tau),rnd(-.18,.18)))
@@ -60,8 +60,8 @@ export function moonfield(b){
  let p=V(x+4,9,z-32).add(circle(rnd(.5,4),i*2.39,rnd(-3.4,3.65)))
  b.orb(p,rnd(.021,.093),0xb9eaff,undefined,'lit','pebble');b.glow(p,1.22,0x83a6ff,.8)
  }
- let p=onLand(x-4,z-7)
- b.put('stag','deer',p,1.28,0xefffff,rot(0,.13,0))
+ let p=onLand(x-9,z-12)
+ b.put('stag','deer',p,1.149,0xefffff,rot(0,2.881,0))
  explorer(b,onLand(x+1.3,z+1),.44,0x336563,0xd19a61,-.6)
 }
 export function gorge(b){
@@ -177,114 +177,4 @@ export function echo(b){
  }
  explorer(b,onLand(x-1.41,z+13),1,0x335842,0x844323,.08)
 }
-// A connected sandstone escarpment. Wet ledges run back into the plateau,
-// and each veil follows a free-fall arc from the end of its inlet channel.
-function shelf(b,x,z,h,w,depth,shade=0x766e55){
- let rock=b.surf('rock'),sx=rnd(2,27)
- const point=(u,t)=>{
- let a=tau*u,dx=cos(a),dz=sin(a)
- let p=Math.sign(dx)*abs(dx)**.43,q=Math.sign(dz)*abs(dz)**.53
- let n=fbm(sx+p*2.26+t*.21,q*3.5-t*2.84)*.087
- let taper=1+.14*(1-t)+n-.13*ss(.85,1,t)+.04*sin(t*28)
- return V(x+p*w*taper,water-21+(h-water+21)*t+n*2.7,z-depth+depth*q*(1+n*.33-.062*t)+.39*sin(t*31))
- }
- rock.grid(44,22,(u,t)=>{
- let p=point(u,t)
- let f=ns(p.x*.22,p.z*.19+t*.21),s=ss(.73,.93,t)
- let c=blend(shade,0x6c7d37,s*.87)
- rock.add(p,tone(c,.89+.22*f+.044*cos(113*t)),u*12,t*h/9)
- })
- rock.grid(44,6,(u,t)=>{
- let p=point(u,1).lerp(V(x,h-.4,z-depth),t)
- p.y+=sin(t*PI)*.3
- rock.add(p,0x687b46,p.x*.2,p.z*.2)
- })
-}
-function chute(b,x,z,h,w){
- let flow=b.surf('cascade'),run=b.surf('water')
- let brink=z-2
- run.grid(24,18,(u,v)=>{
- let a=u*2-1
- let f=1+.07*cos(v*16+a)
- run.add(V(x+w*a*f,h+.26+.14*v+ns(u*6,v*8)*.145,brink-44*(1-v)),0x507b7a,u,v)
- },true)
- // y follows t^2. The bottoms widen in the spray and break into strands.
- const depth=h-water, reach=8+depth*.075
- for(let i=-1;i<23;i++){
- let wide=i<0?w*2:w*rnd(.024,.297)
- let offset=i<0?0:rnd(-w,w),bend=.064*offset+jitter(),phase=rnd(0,6.28),reachZ=reach*(i<0?1:rnd(.9,1.29))
- function jitter(){return rnd(-.93,.93)}
- let tint=tone(0xb6dce1,i<0?.83:rnd(.64,1.18))
- flow.grid(i<0?24:3,31,(u,t)=>{
- let strain=sin(t*7+phase)+sin(t*21+phase)*.28
- let xx=x+offset*(1+.21*t*t)+bend*t+(u-.5)*wide*(1+.31*t+.24*t*t*t)+strain*t*.55
- let yy=h+.38-(depth+1.53)*t*t+.23*t*sin(phase+u*4+t*2)
- let zz=brink+reachZ*t+.53*sin(phase+1.12*t+xx*1.7)+.27*t*sin(phase+t*12)
- flow.add(V(xx,yy,zz),tint,u,t)
- })
- }
- for(let j=0;j<163;j++){
- let dx=rnd(-w*1.44,w*1.44),dz=rnd(-5,8)
- let p=V(x+dx,water+rnd(-.13,.16),brink+reach+dz)
- b.orb(p,[rnd(.59,3.87),rnd(.18,.76),rnd(.77,2.13)],0xc1e4e1,undefined,'fall','pebble')
- if(j%3===0){
- p.y+=rnd(.1,3.64)
- b.glow(p,rnd(4.74,15),0xa1d9e5,rnd(.105,.25))
- }
- }
- // Decorative wet streaks and hanging roots stay on the flanking columns.
- for(let s of signs){
- let l=x+s*(w+5.2)
- shelf(b,l,z+1.93,h+rnd(2,9),6.7,17,0x687658)
- for(let j=0;j<15;j++){
- let q=V(l+rnd(-4,4),h+4.5,z+rnd(-9,-.7))
- if(j%3===0)plume(b,q,rnd(6,10),5.1,pick([0x8f9936,0x6e932b,0x468432]),1)
- vine(b,q,rnd(6,45),rnd(.057,.185),1)
- }
- }
-}
-export function waterfall(b){
- srand(22141)
- let [x,z]=landmarks.pool
- for(let i=0;i<31;i++){
- let px=x-150+i*10,pz=z-95+((px-x)/18)**2,h=103+38*ns(px*.044,pz*.024)
- shelf(b,px,pz,h,rnd(17,26),42,0x676958)
- plume(b,V(px,h,pz-8),20,12,0x87a54e,1)
- if(i%2)sapling(b,V(px,h-2,pz-8),rnd(12,29),0x709343,1)
- for(let k=0;k<4;k++)vine(b,V(px+rnd(-7,7),h,pz-1),rnd(18,67),.16,1)
- }
- for(let i=0;i<5;i++){
- let px=x+[-63,-34,-16,12,58][i],h=[58,86,75,97,49][i]
- let pz=z-65+((px-x)/17)**2
- let w=[5.6,8,2,13,4][i]
- shelf(b,px,pz,h,w+6.4,29,0x4e6052)
- chute(b,px,pz,h,w)
- }
- for(let i=0;i<10;i++){
- let px=x+31+i*1.84,pz=z-55+sin(i)*8,h=72+18*sin(i*.7)
- shelf(b,px,pz,h,rnd(5.5,9.2),24,0x73785b)
- let top=V(px,h,pz-4.72)
- plume(b,top,14,8,pick([0x60742a,0x679e52,0x9fa93e]),1)
- if(i%2===0)sapling(b,top,rnd(8,19),i===2?0xf7bd32:0x669e39,1)
- }
- for(let s of signs)for(let i=0;i<17;i++){
- let v=V(x+s*rnd(78,124),-9,z-52+i*7)
- stone(b,v,rnd(12,26),rnd(16,49))
- plume(b,v.clone().addScaledVector(up,21),22,15,0x6c9034,1)
- }
- for(let i=0;i<19;i++){
- let p=V(x+cos(i*2.4)*rnd(36,89),-10,z+sin(i*2.4)*rnd(16,64))
- if(abs(p.x-x)<20)continue
- let h=rnd(2,11)
- stone(b,p,rnd(5,12),h)
- plume(b,p.clone().addScaledVector(up,h*.76),6.8,3.7,0x71953d,1)
- if(i%3===0)sapling(b,p.clone().addScaledVector(up,h*.79),9.1,0x87953e,1)
- }
- for(let s of signs){
- let p=V(x+s*59,14,z+1)
- limb(b,[[p.x,-29,p.z,8],[...p,4.64],[p.x+6,63,p.z,3.37],[p.x+28*s,123,p.z-1,1.17]])
- deck(b,p,11,9,1,1.7)
- hall(b,p,7,5.2,1,1,0x475353)
- }
- bridge(b,V(x-59,14,z+4),V(x+59,14,z+4),2.6,9.6)
-}
+export {waterfall} from './scarp.js'

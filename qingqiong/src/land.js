@@ -55,6 +55,36 @@ export function lush(x,z,h){
 function pathZ(x,z){
  return min(abs(z+x*.63-21-20*sin(x*.021))*ss(-180,1,x)+max(0,-x),abs(z+x*.42-63+18*sin(x*.015))+max(0,x),abs(z-x*.34-44+14*cos(x*.016))+max(0,-x))
 }
+// Forest and structures sample the same clearance corridors in both the
+// distant and the streamed cells. Saplings survive below the suspension bridges.
+let parcels=new Map()
+const bin=(x,z)=>floor(x/64)+128*floor(z/64)
+export function reserveStreets(plan){
+ parcels.clear()
+ function mark(x,z,r,y){
+ let q={x,z,r,y}
+ for(let i=floor((x-r)/64);i<=floor((x+r)/64);i++)
+ for(let j=floor((z-r)/64);j<=floor((z+r)/64);j++){
+ let key=i+128*j
+ if(!parcels.has(key))parcels.set(key,[])
+ parcels.get(key).push(q)
+ }
+ }
+ for(let t of plan.all)mark(t.x,t.z,43.8,t.y-17.3)
+ for(let {l,r,sag,len} of plan.links){
+ let n=Math.ceil(len/13)
+ for(let i=0;i<=n;i++){
+ let f=i/n
+ mark(mix(l.x,r.x,f),mix(l.z,r.z,f),19.3,mix(l.y,r.y,f)-sag*4*f*(1-f)-9.65)
+ }
+ }
+}
+export function overStreet(x,z,r=0){
+ for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+ for(let p of parcels.get(bin(x+u*r,z+v*r))||[])if(hypot(p.x-x,p.z-z)<p.r+r)return true
+ }
+ return false
+}
 // These seeds describe world positions, independent of which tiles are loaded.
 export function treeAt(ix,iz,i){
  let x=ix*L+L*(i%9+.48+hash(ix*123+i,iz*179)*.43)/9,z=iz*L+L*(floor(i/9)+.5+hash(ix*21,iz*8+i)*.41)/9
@@ -65,6 +95,8 @@ export function treeAt(ix,iz,i){
  if(ns(x/170,z/170)<-.39&&r<.62)return null
  let h=13+43*r*r+17*(1+ns(x*.0091,z*.0091))
  if(r>.938)h*=1.72
+ for(let p of parcels.get(bin(x,z))||[])if(hypot(x-p.x,z-p.z)<p.r)h=min(h,p.y-y)
+ if(h<5)return null
  return [x,y,z,h,sick(x,z)]
 }
 export function groundTile(b,ix,iz,N){

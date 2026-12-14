@@ -1,8 +1,9 @@
 import {V,up,T,circle,rot,PI,tau,abs,sin,cos,ss,max,min,mix,rnd,pick,clamp,tone,blend,sweep,cable,vec,align,srand,ns,floor} from './mesh.js'
 import {plume,sapling,fern,broad} from './leaf.js'
+import {livingRing} from './halo.js'
 import {highFork} from './highfork.js'
 import {continuation} from './epiphytes.js'
-import {shapeCrown} from './crownform.js'
+import {shapeCrown,crook} from './crownform.js'
 import {lofts} from './loadbay.js'
 import {cambium,outbuildings} from './aging.js'
 import {heart} from './heart.js'
@@ -36,6 +37,8 @@ function droop(b,a,d,sag,k=1,flags=false){
  }
 }
 function sentinel(b,s,width,z,h){
+ b=b.layer('sentinel','环外林木')
+ b.group.userData.root=V(s*width,0,z)
  let x=s*width,r=h*.068,span=width*.26
  let trunk=[[x+s*5,-14,z-2,r*1.56],[x,17,z+4,r*1.09],[x-s*4,38,z-2,r*.94],[x,59,z,r*.87],[x+s*3,81,z-4,r*.61]]
  limb(b,trunk,20,27,.21)
@@ -67,6 +70,7 @@ function branchTown(b,s){
  let rings=limb(b,path,37,180,.205)
  let after=x=>rings.reduce((k,R,i)=>abs(R.p.x-x*s)<abs(rings[k].p.x-x*s)?i:k,5)
  sentinel(b,s,94,-4.5,151)
+ let edge=b.layer('upper','外围高枝')
  for(let j=0;j<19;j++)plume(b,V(s*rnd(72,93),rnd(70,80),rnd(-19,7)),rnd(7,13),rnd(5,9),pick([0x50782e,0x789332,0x819945]),1)
  for(let j=0;j<7;j++){
  let q=[],a=rnd(0,tau)
@@ -195,7 +199,9 @@ function branchTown(b,s){
  const glass=!west&&j===0
  if(glass)path=[[5,64,-2,4.514],[20.15,61.94,-12,3.52],[39.082,56.675,-19.76,3.079],[54.608,56.172,-21.019,3.092],[66.28,64.321,-26.24,3.81],[68.87,71.17,-30.65,.84]]
  let arm=limb(b,path,glass?23:15,65)
- sentinel(b,s,Math.abs(x)+22,z-9,114+j*14)
+ // Feed the rain branches from behind the runout. Their toes remain
+ // anchored to the bed instead of passing through a falling sheet.
+ sentinel(b,s,Math.abs(x)+22,glass?-48.64:z-9,114+j*14)
  for(let k=0;k<16;k++)plume(b,V(x+s*(23+rnd(-11,11)),66+j*8+rnd(-5,5),z-8+rnd(-11,11)),rnd(7.4,11),rnd(4,6.7),pick([0x5b7232,0x6c933e,0x8b973d]),1)
  let hut=glass?residence(b,arm,29,47.87,8.42,6.03,4,false,V(42.16,47.87,-19.916),false).p:pendant(b,arm,27,29+j*5.4,7,5.9,1)
  let anchor=glass?V(23.81,46.22,-14.5):V(s*23,26+j*4,-17-j*7)
@@ -213,7 +219,7 @@ function branchTown(b,s){
  }
  for(let i=0;i<30;i++)vine(b,arm[18+Math.floor(rnd(0,21))].p.clone().add(V(0,-2,rnd(-2,2))),rnd(2,9),rnd(.02,.07),0)
  }
- continuation(b,rings,s)
+ continuation(b,rings,s,edge)
 }
 function crown(b){
  // The sun-crown is low and wide. The eastern branch forks late, the western
@@ -282,12 +288,57 @@ function crown(b){
  }
  }
 }
+
+// Flattening everything into the envelope of a single crown loses the short
+// shoots on its sunward face. Each group below is one free-growing leader.
+// A few lateral fruiting sprays hang well below the crown, framing the fork.
+function parasol(b){
+ srand(218643)
+ const spots=[
+ [-40.29,54.32,22.9,3.57],[-35.37,55.72,22.06,4.38],[-30.48,57.91,20.42,4.17],
+ [-26.52,60.86,22.19,4.35],[-21.64,60.08,23.07,3.816],[-16.52,63.84,22.24,4.461],
+ [-9.75,66.61,21.49,5.139],[-5.132,65.39,22.73,4.197],[.433,64.918,22.2,3.563],
+ [5.51,66.65,22.918,5.237],[9.792,66.942,22.743,5.24],[14.43,65.07,22.512,4.46],
+ [17.29,64.33,22.78,4.93],[21.31,62.53,22.49,4.78],[27.792,60.53,22.846,4.29],
+ [32.48,57.63,22.718,4.751],[35.216,54.246,21.829,4.317],
+ [34.12,52.08,20.96,2.6],[28.75,57.624,20.417,2.95],[5.13,57.51,24.37,3.42],
+ [1.366,57.318,25.156,2.66],[-24.523,51.294,23.69,1.69],[-33.17,53.617,21.44,2.369],
+ [-13.213,42.19,18.216,1.873],[-16.544,41.697,17.64,2.32],[15.013,46.348,13.672,1.87]]
+ for(let [i,[x,y,z,r]] of spots.entries()){
+ let end=V(x,y,z),side=x<0?-1:1
+ let base=V(x*.51,y>49?51.18+.098*abs(x):43.42,13.14),mid=V(x*.827+.83*sin(i*4),mix(base.y,y,.38),19.13)
+ if(y<49){base.set(x*.491,42.97,12.41);mid.y-=.84}
+ let stem=limb(b,[[...base,.224*r],[...mid,.138*r],[x-.386*r*side,y-.364*r,z-.171*r,.096*r],[...end,.031*r]],9,17,.156)
+ let tint=pick([0x679239,0x738e34,0x81a449,0x588537,0x659137,0x88a34a,0x66893a])
+ for(let k=0;k<14;k++){
+ let a=k*2.399+i,d=r*rnd(.287,1.213)
+ let tip=end.clone().add(circle(d,a,r*(rnd(.024,.534)-.314*(d/r)**2)))
+ let start=stem[9+k%9].p,m=start.clone().lerp(tip,.588)
+ m.y-=.612
+ limb(b,[[...start,.037*r],[...m,.024*r],[...tip,.005*r]],5,5,.17)
+ let lit=clamp(.844+.235*(tip.y-y)/r-.034*(tip.x-x),.59,1.136)
+ plume(b,tip,r*rnd(.371,.679),r*rnd(.377,.61),tone(tint,lit),k%3===0?1:0)
+ if(k%5===0){
+ let tip2=tip.clone().add(circle(rnd(.44,1.37),a+.829,rnd(-1.615,-.36)))
+ b.bar(m,tip2,.043,0x70573e,'bark','cone')
+ plume(b,tip2,r*.298,r*.441,tone(tint,.77),0)
+ }
+ }
+ if((i<3||i>15)&&i%3===0){
+ let q=stem[12].p
+ vine(b,q,rnd(3.44,6.279),.036)
+ }
+ }
+}
+
 export function hero(b){
  srand(710)
  // The lower bole divides around a vertical keyhole and rejoins behind the sunlit bough.
- limb(b,[[0,-14,0,35],[0,4,-2,28],[0,16,-3,22],[0,28,-5,16.3],[.8,35,-6,12.4],[1,51,-6,8],[0,64,-5,6]],56,49,.21)
+ limb(b,[[0,-14,0,35],[0,4,-2,28],[0,16,-3,22],[0,28,-5,16.3],[.8,35,-6,12.4],[1,51,-6,8],[1,59,-5,5.74],[0,61.2,-5,.83]],56,49,.21)
+ const leaders=b.layer('upper','第二层树心')
  for(let s of [-1,1]){
- limb(b,[[s*6,15,-4,10],[s*8,37,0,7.77],[s*9.6,49,1,8.2],[s*8.6,58,-2,9.31],[s*5,70,-3,11.4],[s*4,90,-8,11.8],[s*6,119,-12,10]],42,77,.2)
+ limb(b,[[s*6,15,-4,10],[s*8,37,0,7.77],[s*9.6,49,1,8.2],[s*8.6,55,-1.7,8.31],[s*6.75,58,-.66,5.85],[s*4.332,61.115,-.494,1.236]],42,51,.2)
+ limb(leaders,[[s*9.6,47,1,7.9],[s*8.6,58,-2,9.31],[s*5,70,-3,11.4],[s*4,90,-8,11.8],[s*6,119,-12,10]],42,49,.2)
  for(let n=0;n<15;n++){
  let a=n*tau/15,path=[]
  for(let j=0;j<9;j++){
@@ -330,6 +381,9 @@ export function hero(b){
  let x=wood[i],y=wood[i+1],z=wood[i+2]
  if(z>5.4)wood[i+2]=mix(z,5.4+(z-5.4)*.074,ss(29,15,abs(x))*ss(-6,4,y)*ss(39,30,y))
  }
+ crook(b);crook(leaders)
+ const trunk=b
+ b=trunk.layer('upper','冠层以上')
  // The paired leaders continue above the visible crown.
  for(let s of [-1,1])limb(b,[[s*5,90,-8,11],[s*6,118,-12,10.82],[s*3,160,-19,12],[s*7,231,-11,12],[s*5,410,-20,10.5]],25,33,.21)
  srand(903)
@@ -343,6 +397,7 @@ export function hero(b){
  plume(b,q,rnd(6,11),rnd(3,5.14),pick([0x6c8b3d,0x7e9436,0x668439]),1)
  }
  }
+ b=trunk.layer('crown','低层伞冠')
  for(let j=0;j<14;j++){
  let v=V(rnd(-28,28),rnd(62.1,67.67),rnd(13,26))
  limb(b,[[0,55,0,1.54],[v.x*.72,v.y-6,v.z*.63,.95],[...v,.18]],8,9)
@@ -376,9 +431,25 @@ export function hero(b){
  }
  twinCrown(b)
  shapeCrown(b)
- branchTown(b,-1);branchTown(b,1)
+ parasol(b)
+ // Fill the forks between the leading stems. These shoots remain visible
+ // from directly overhead when the next storey of the forest is hidden.
+ srand(760382)
+ for(let i=0;i<44;i++){
+ let a=i*2.398,h=63.61+2.313*cos(i*.926)+1.754*sin(2.4*a)
+ let p=circle(rnd(1.24,19.33),a,h);p.z-=2.61
+ let u=V(p.x*.31,51.73,-2.33)
+ limb(b,[[...u,.829],[p.x*.71,h-4.544,p.z*.721,.47],[...p,.098]],8,8,.21)
+ for(let j=0;j<6;j++){
+ let q=p.clone().add(circle(rnd(.16,3),j*2.4,rnd(-1.54,.66)))
+ plume(b,q,rnd(2.663,5.22),rnd(2.13,3.541),pick([0x91a643,0x96aa46,0x6c8835,0x59833c]),1)
+ }
+ }
+ b=trunk
+ branchTown(b.layer('residential','西侧住宅枝'),-1);branchTown(b.layer('residential','东侧住宅枝'),1)
  heart(b);cambium(b)
  highFork(b)
+ livingRing(b.layer('ring','母树 · 合生环枝'))
 }
 
 // The leading shoots are arranged by branch, so each patch of sunlit

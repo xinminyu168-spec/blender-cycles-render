@@ -7,12 +7,17 @@ import {life,understory} from './life.js'
 import {ambience} from './sound.js'
 import {buildWorld} from './world.js'
 import {freight} from './loadbay.js'
+import {skimmers} from './skimmers.js'
+import {wavefield} from './wavefield.js'
+import {cataracts} from './torrent.js'
+import {crowd} from './customers.js'
 import {residents} from './inhabitants.js'
 import {walkways,homes} from './dwell.js'
 import {birds} from './wings.js'
+import {deerTrail} from './herd.js'
 import {fen} from './pond.js'
 import {watershed} from './watershed.js'
-import {waterRange,tide} from './basin.js'
+import {poolRange as waterRange,tide} from './basin.js'
 import {seasons} from './weather.js'
 import {panorama} from './orbit.js'
 import {reference} from './reference.js'
@@ -44,13 +49,19 @@ const mainSpots=[
  ['潭上飞瀑','幽谷层','树根与落水',[-66.9,-1.29,46],[-48,1.41,21],57,[-62.99,-1.17,44.6],[-48.99,1.48,21]],
  ['树腹阶廊','藤城层','沿内梯前往草木房',[3.01,8.45,45.4],[3.01,12.5,36.3],68,[3.01,13.81,33.74],[0,13.76,32.53]],
  ['青穹正殿','藤城层','藏在树心的盟约书库',[-.74,25.41,23.33],[0,25.31,13.87],63,[.96,25.4,17.21],[0,25.45,13.61]],
- ['东根小筑','藤城层','树根间的小屋',[12.46,11.964,53.91],[10.94,12.26,43.68],43,[12.32,12.24,48.21],[10.96,12.12,43.37]]
+ ['东根小筑','藤城层','树根间的小屋',[12.46,11.964,53.91],[10.94,12.26,43.68],43,[12.32,12.24,48.21],[10.96,12.12,43.37]],
+ ['荷间微雨','幽谷层','近看树蛙与蜻蜓，轻点水面',[-53.246,-4.407,39.061],[-52.791,-4.517,38.482],34,[-53.051,-4.372,39.098],[-52.791,-4.515,38.439]],
+ ['飞瀑溅玉','幽谷层','水雾与回流',[-59.51,-2.24,18.9],[-59.142,1.334,5.84],58,[-60.364,-2.83,14.138],[-58.471,1.64,5.632]],
+ ['双涧落珠','幽谷层','东潭与雨燕',[53.52,-2.67,-12.621],[61.21,.819,-24.221],64,[55.023,-2.79,-13.317],[61.84,.45,-24.17]],
+ ['林径鹿影','幽谷层','青鬃鹿母子',[1.49,1.478,155.026],[.546,1.573,144.8],43.6,[1.456,1.365,154.613],[.558,1.461,144.14]]
 ]
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
 async function run(){
+ if(window.viewReady&&!await window.viewReady)return
+ window.stage('正在解码木纹与模型',65)
  let app=await createRenderer(canvas,world)
  const {renderer,material,camera,scene}=app
- $('progress').textContent='正在铺设藤桥与树屋'
+ window.stage('正在铺设藤桥与树屋',72)
  await nextFrame()
  natureShapes()
  let groups=[]
@@ -58,15 +69,18 @@ async function run(){
  let b=new Batch(scene,material,build.name);build(b,world);groups.push(b.finish());await nextFrame()
  }
  homes.slice(0,11).forEach(({p,d},i)=>app.u.porches.value[i].copy(p).add(V(0,1.586,d*.219)))
+ app.wave=wavefield(app,floorY)
  const pond=fen(app),currents=watershed(app),wingbeat=birds(app),townfolk=residents(app),cranes=freight(app)
- const adaptive=createDetail(groups)
- app.resize();life(app)
- $('progress').textContent='正在编译光照与水面着色器'
+ const cascades=cataracts(app,world),marsh=skimmers(app),deer=deerTrail(app)
+ const adaptive=createDetail([...groups,app.lilyBed])
+ app.resize();const leafWings=life(app)
+ window.stage('正在计算水面与林间日光',84)
  await nextFrame();await app.precompile()
- $('progress').textContent='正在计算林间日影'
+ window.stage('正在生成近景阴影',92)
  await nextFrame();app.bake()
  let region=null
- if(world)region=await buildWorld(app,groups)
+ if(world){window.stage('正在铺设林海地形',95);region=await buildWorld(app,groups)}
+ const trade=world?crowd(app,region.residents):null
  const spots=region?.spots||mainSpots
  let n=0,fps=0,start=performance.now(),last=0,clock=0,idx=0,night=0,targetNight=0,sound=null
  let trek=false,miles=0,pace=1,rest=false
@@ -257,6 +271,12 @@ async function run(){
  $('snap').onclick=()=>capture=true
  $('audio').onclick=()=>{
  sound??=ambience()
+ app.dipCall=p=>{
+ const d=p.distanceTo(camera.position)
+ if(d>28||p.y>camera.position.y+.1)return
+ let local=camera.worldToLocal(p.clone()).normalize()
+ sound.dip(local.x,d)
+ }
  let a=sound.toggle()
  set('audio',a?'sound':'mute',a?'关闭林间声音':'开启林间声音')
  }
@@ -293,6 +313,27 @@ async function run(){
  if(k==='Escape'){stop();stepOff();body.classList.remove('hidden')}
  })
  document.addEventListener('keyup',e=>activeKeys.delete(e.code))
+ function touchPond(e){
+ const rect=canvas.getBoundingClientRect(),p=camera.position
+ let u=(e.clientX-rect.x)/rect.width,v=1-(e.clientY-rect.y)/rect.height
+ let d=V(u*2-1,v*2-1,.51).unproject(camera).sub(p).normalize()
+ if(d.y>-.000054)return false
+ for(let y of (world?[tide,-9]:[tide])){
+ let t=(y-p.y)/d.y,pt=p.clone().addScaledVector(d,t)
+ if(t<=0||t>404)continue
+ if(y===tide){
+ if(waterRange(pt.x,pt.z)>1.143||floorY(pt.x,pt.z)>y+.101)continue
+ }else if(region.ground(pt)>y+.05||waterRange(pt.x,pt.z)<1.22)continue
+ let solid=app.pick(u,v)
+ // Allow floating pads and the small fish near the surface to move.
+ if(solid&&solid.distanceTo(p)<t-.51&&solid.y>y+.354)return false
+ cascades.splash(pt,clock,y===tide?1.33:1.59)
+ if(y===tide)app.wave.pulse(pt.x,pt.z,-.151,.304)
+ sound?.splash(u*1.72-.86,t)
+ return true
+ }
+ return false
+ }
  let lastTap=0
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.ondblclick=e=>{if(orbit.active)orbit.focus(e.clientX,e.clientY);else if(walker.active)walker.pick(e.clientX,e.clientY)}
@@ -320,16 +361,8 @@ async function run(){
  p.x=e.clientX;p.y=e.clientY
  }
  canvas.onpointerup=canvas.onpointercancel=e=>{
- if(pointers.get(e.pointerId)?.moved<5&&body.classList.contains('hidden'))hideUI()
- else if(pointers.get(e.pointerId)?.moved<5){
- let rect=canvas.getBoundingClientRect(),p=camera.position
- let d=V((e.clientX-rect.x)/rect.width*2-1,1-(e.clientY-rect.y)/rect.height*2,.51).unproject(camera).sub(p)
- let t=(tide-p.y)/d.y,pt=p.clone().addScaledVector(d,t)
- if(t>0&&waterRange(pt.x,pt.z)<1.09)app.u.impulse.value.set(pt.x,pt.z,clock,1.31)
- else if(world&&d.y<-.0001){
- let hit=p.clone().addScaledVector(d,(-9-p.y)/d.y)
- if(hit.distanceTo(p)<392&&region.ground(hit)<-8.97)app.u.impulse.value.set(hit.x,hit.z,clock,1.66)
- }
+ if(e.type==='pointerup'&&pointers.get(e.pointerId)?.moved<5&&pointers.size===1){
+ if(!touchPond(e)&&body.classList.contains('hidden'))hideUI()
  }
  if((orbit.active||walker.active)&&e.pointerType==='touch'&&pointers.get(e.pointerId)?.moved<4&&pointers.size===1){
  let t=performance.now();if(t-lastTap<322){if(walker.active)walker.pick(e.clientX,e.clientY);else orbit.focus(e.clientX,e.clientY)}lastTap=t
@@ -385,7 +418,28 @@ async function run(){
  look(V(...p).lerp(V(...p2),t),V(...q).lerp(V(...q2),t))
  if(tourTime>=11&&!pending)cut(idx+1)
  }
+ let reset=false,guard
+ canvas.addEventListener('webglcontextlost',event=>{
+ event.preventDefault()
+ reset=true
+ let panel=$('loader')
+ panel.hidden=false;panel.style.opacity=1;panel.style.pointerEvents='auto'
+ window.stage('正在恢复场景与光影',81)
+ guard=setTimeout(()=>{if(reset)window.bootError('图形设备未恢复，请关闭占用显存的程序再重试。')},24000)
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+ clearTimeout(guard)
+ if(quality==='自动'){scale=autoScale=.79;resize()}
+ app.resume();reset=false
+ $('retry').hidden=true
+ note('已恢复画面')
+ requestAnimationFrame(()=>{
+ $('loader').style.opacity=0;$('loader').style.pointerEvents='none'
+ setTimeout(()=>{if(!reset)$('loader').hidden=true},670)
+ })
+ })
  function tick(t){
+ if(reset)return
  let dt=min(.078,max(.001,(t-last)/1000));last=t;clock+=dt
  if(transition>0){
  transition=max(0,transition-dt*1.28)
@@ -395,9 +449,9 @@ async function run(){
  if(!compare?.on()){if(trek)trace(dt);else if(tour)show(dt);else fly(dt)}
  night=mix(night,targetNight,1-Math.exp(-dt*2.5))
  if(region)region.update(camera.position,dt,night)
- pond(clock,camera.position);currents(clock,camera.position)
- wingbeat(clock,camera.position)
- townfolk(clock,camera.position);cranes(clock,camera.position)
+ cascades(camera.position);wingbeat(clock,camera.position);deer(clock,camera.position)
+ leafWings(clock,camera.position);marsh(clock,camera.position);pond(clock,camera.position);app.wave.tick(clock,dt,camera.position);currents(clock,camera.position)
+ townfolk(clock,camera.position);cranes(clock,camera.position);trade?.(clock,camera.position)
  let thunder=climate.tick(dt,clock)
  sound?.tick(night,app.u.rain.value,app.u.wind.value,thunder,camera.position)
  if(document.getElementById('reference').open){start=t;n=0;return}
@@ -432,7 +486,8 @@ async function run(){
  window.qa={walker,ascent,walkways,homes,climate,orbit,ready:true,app,jump,region,freeze,frame,fly,go:(p,q,f=45)=>{stop();baseFov=f;idx=1;look(V(...p),V(...q));resize()},stats:()=>[fps,renderer.info.render.calls,renderer.info.render.triangles,canvas.width,canvas.height,...camera.position.toArray().map(x=>x.toFixed(1))].join(' '),floorY}
  renderer.setAnimationLoop(tick)
  await nextFrame();await nextFrame()
- $('loader').style.opacity=0
- setTimeout(()=>{$('loader').hidden=true;if(!tour&&!orbit.active&&!trek&&!walker.active)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
+ window.stage('正在进入'+(world?'苍穹林海':'青穹殿'),100)
+ $('loader').style.opacity=0;$('loader').style.pointerEvents='none'
+ setTimeout(()=>{if(reset)return;$('loader').hidden=true;if(!tour&&!orbit.active&&!trek&&!walker.active)$('hint').classList.add('show');setTimeout(hideHint,4800)},750)
 }
-run().catch(e=>{console.error(e.stack);$('progress').textContent='无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。'})
+run().catch(e=>{console.error(e.stack);window.bootError('无法启动三维场景。请使用开启硬件加速、支持 WebGL 2 的新版 Chrome 或 Edge。')})

@@ -4,7 +4,7 @@ import {T,V,shapes,rot,geo,up,align,clamp,mix,min,max,floor,sin,cos,ss,tau,PI,ci
 import {homes,walkways} from './dwell.js'
 import {floorY} from './valley.js'
 const lr=[-1,1]
-function character(job){
+export function character(job,vendor=false){
  let pos=[],idx=[],rgb=[],norm=[],skin=[],tex=[]
  let matrix=new T.Matrix4(),M=new T.Matrix3(),p=V(),n=V()
  let joint=0
@@ -55,14 +55,14 @@ function character(job){
  line([.34*side,1.16,.02],[.34*side,.938,.094],.089,0x975e35,'taper')
  line([.34*side,.993,.078],[.34*side,.964,.085],.072,gold)
  ball(.34*side,.912,.112,.071,.087,.074,skinC)
- if(job===1&&side===1){
+ if(!vendor&&job===1&&side===1){
  line([.34,.91,.11],[.34,.606,.13],.018,0x8a603c)
  ball(.34,.513,.13,.113,.153,.113,0xffb64a)
  for(let h of [.385,.652])piece('disc',.34,h,.13,.074,.034,.074,0x9f6230)
  }
  }
  joint=0
- if(job===0||job===3){
+ if(!vendor&&(job===0||job===3)){
  piece('taper',0,1.176,-.26,.234,.446,.174,0x91532c,rot(0,0,PI))
  for(let i=0;i<6;i++){
  let r=.13+.017*i
@@ -74,8 +74,20 @@ function character(job){
  }
  for(let side of lr)line([.124*side,1.35,-.29],[.155*side,1.423,.13],.028,0x784a22)
  }
- if(job===2){
+ if(!vendor&&job===2){
  piece('taper',0,1.222,-.247,.279,.674,.12,0xc2a651,rot(.14,0,0))
+ }
+ if(vendor){
+ // Linen apron, seams, ties and a small purse with a horn catch.
+ piece('box',0,.828,.212,.412,.406,.028,0x9a6842,rot(-.082,0))
+ piece('box',0,.707,.241,.411,.038,.017,0xffd580)
+ for(let s of lr){
+ line([s*.191,.642,.242],[s*.191,.987,.219],.012,0xe4ac66,'thread')
+ line([s*.191,.942,.216],[s*.15,1.417,.123],.019,0x946235)
+ }
+ ball(.215,.918,.178,.082,.119,.063,0x713323)
+ ball(.215,.975,.241,.019,.019,.006,gold)
+ for(let j=-3;j<=3;j++)piece('box',j*.052,.792,.241,.024,.024,.008,0xeabe5d,rot(0,0,.785))
  }
  joint=5
  ball(0,1.631,.018,.174,.201,.178,skinC)
@@ -94,14 +106,34 @@ function character(job){
  ball(side*.064,1.683,.17,.041,.009,.01,hair,rot(0,0,.156*side))
  ball(side*.164,1.671,.051,.029,.116,.053,hair)
  }
+ if(vendor){
+ for(let s of lr){
+ for(let i=0;i<5;i++){
+ let z=.101+i*.009,dx=.145+.013*sin(2.1*i)
+ ball(s*dx,1.641-i*.051,z,.025,.047,.032,hair)
+ }
+ line([s*.15,1.446,.12],[s*.15,1.491,.12],.032,gold)
+ ball(s*.178,1.515,.054,.019,.042,.021,job%2?0x85bdb4:0xcc5124)
+ }
+ if(job!==3){
+ ball(0,1.796,-.039,.194,.051,.192,job===0?0xad5129:0x417877)
+ for(let i=-2;i<=2;i++){
+ ball(i*.035,1.787,.148-.009*i*i,.011,.018,.013,gold)
+ }
+ }
+ }
  if(job===3)piece('cone',0,1.87,-.012,.363,.265,.338,0xc28941)
  if(job===1)line([-.179,1.879,-.138],[.164,1.821,-.117],.016,gold)
  let g=geo(pos,rgb,tex,idx,norm)
  g.setAttribute('joint',new T.Float32BufferAttribute(skin,1))
  return g
 }
-const skinVertex=`attribute float joint;
+export const skinVertex=`attribute float joint;
 attribute vec3 action;
+#ifdef BAZAAR
+attribute vec3 errand;
+varying float hem;
+#endif
 varying vec3 albedo,nrm,wp;
 varying float lamp;
 uniform float clockT;
@@ -112,6 +144,10 @@ void main(){
  vec3 p=position;
  float gait=action.x,phase=action.y,t=clockT+action.z;
  float part=abs(joint),side=sign(joint);
+ #ifdef BAZAAR
+ float serving=errand.x;
+ hem=errand.z;
+ #endif
  float stepTime=phase+(side<0.?3.14159:0.);
  float swing=sin(stepTime);
  float raised=max(.0,-cos(stepTime));
@@ -121,6 +157,9 @@ void main(){
  p.y-=.069*swing*swing*gait;
  }else if(part>2.5&&part<4.5){
  float reach=(.29+.19*sin(t*1.5))*(1.-gait);
+ #ifdef BAZAAR
+ reach+=serving*(side>0.?.292:.111);
+ #endif
  if(part>3.6)p=pitch(p,-.476-reach*1.33,vec3(side*.341,1.151,.023));
  p=pitch(p,.39*swing*gait-reach,vec3(.21*side,1.371,0.));
  }else if(part>4.5){
@@ -128,17 +167,28 @@ void main(){
  float a=.23*sin(t*1.12)*(.98-.51*gait);
  p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
  }
+ #ifdef BAZAAR
+ if(part==0.||part>=2.9){
+ p=pitch(p,.16*serving,vec3(0.,.954,0.));
+ float look=errand.y*(part>4.5?1.:.38);
+ p.xz=mat2(cos(look),-sin(look),sin(look),cos(look))*p.xz;
+ }
+ #endif
  p.y+=.039*sin(phase)*sin(phase)*gait+.013*sin(t*2.81);
  p.x+=.029*cos(phase)*gait;
  wp=(instanceMatrix*vec4(p,1.)).xyz;
  albedo=color;nrm=normalize(mat3(instanceMatrix)*normal);lamp=uv.x;
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
-const skinFrag=`varying vec3 albedo,nrm,wp;varying float lamp;
+export const skinFrag=`varying vec3 albedo,nrm,wp;varying float lamp;
  uniform float moon,cloudCover,slice,clockT,datum,clipSide;
  uniform bool reflecting;
  uniform vec3 sun;
  uniform sampler2D detail;
+ #ifdef BAZAAR
+ uniform highp sampler3D u_trade;
+ varying float hem;
+ #endif
  void main(){
  if(wp.y>slice||reflecting&&(wp.y-datum)*clipSide<.004)discard;
  float nd=max(.0,dot(sun,normalize(nrm)));
@@ -146,6 +196,19 @@ const skinFrag=`varying vec3 albedo,nrm,wp;varying float lamp;
  float light=1.-smoothstep(.0,3.1,abs(wp.y-23.81));
  vec3 color=albedo*(sky*mix(1.,.46,moon)+vec3(.74,.35,.14)*(.256+light*.46+moon*.34));
  color*=.79+texture2D(detail,wp.xy*5.+wp.z).g*.51;
+ #ifdef BAZAAR
+ vec3 axis=normalize(nrm);
+ vec3 uv=(wp+.052*axis-vec3(697.52,85.3,-469.02))/vec3(24.96,10.4,60.32);
+ uv.x*=.5;
+ vec4 dir=texture(u_trade,uv),fill=texture(u_trade,uv+vec3(.5,0.,0.));
+ vec3 d=dir.rgb*2.-1.;
+ float lightFace=.38*(1.-length(d))+.85*max(.0,dot(d,axis));
+ vec3 halfSpot=normalize(normalize(cameraPosition-wp)+normalize(d+vec3(.0001)));
+ color*=mix(vec3(1.),vec3(.53,.48,.48),moon);
+ color+=albedo*vec3(1.12,.67,.34)*(.24+lightFace*dir.a*dir.a*10.42+fill.r*fill.r*1.09)*(.39+.61*fill.g);
+ color+=vec3(1.,.86,.53)*pow(max(.0,dot(axis,halfSpot)),22.)*dir.a*.28;
+ color*=vec3(1.+hem*.24,1.+hem*.083,1.-hem*.17);
+ #endif
  if(lamp>.5)color=vec3(1.46,.71,.17);
  gl_FragColor=vec4(color,1.);
  }`

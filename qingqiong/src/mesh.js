@@ -6,6 +6,11 @@ export const clamp=(x,a=0,b=1)=>min(b,max(a,x)), mix=(a,b,t)=>a+(b-a)*t
 export function ss(a,b,x){let t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 let seed=712
 export function srand(n){seed=n|0}
+export function isolated(n,f){
+ const old=seed
+ seed=n|0
+ try{return f()}finally{seed=old}
+}
 export function rnd(a=0,b=1){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
 export function pick(arr){return arr[floor(rnd(0,arr.length))]}
 export const circle=(r,a,y=0)=>V(cos(a)*r,y,sin(a)*r)
@@ -47,6 +52,12 @@ const transform=new T.Matrix4(),identity=rot(),scale=V()
 export class Batch{
  constructor(scene,material,label){
  this.group=new T.Group();this.group.name=label||'';scene.add(this.group);this.material=material;this.surfs={};this.instances={};this.lights=[]
+ }
+ layer(role,name){
+ let child=new Batch(this.group,this.material,name)
+ child.group.userData.stratum=role
+ ;(this.layers??=[]).push(child)
+ return child
  }
  surround(x,z){
  const r=hypot(x,z)
@@ -105,10 +116,21 @@ export class Batch{
  }
  }
  finish(){
+ if(this.layers)for(let child of this.layers)child.finish()
  if(this.sections)for(let s of Object.values(this.sections))s.finish()
  for(let [m,b] of Object.entries(this.surfs)){
  if(!b.f.length)continue
  let o=new T.Mesh(b.build(),this.material(m));o.userData.owned=true;this.group.add(o)
+ if(m==='bark'&&this.group.userData.suture){
+ let {start,steps,sides}=this.group.userData.suture
+ let n=o.geometry.attributes.normal
+ function join(i,j){
+ let a=V().fromBufferAttribute(n,i).add(V().fromBufferAttribute(n,j)).normalize()
+ n.setXYZ(i,...a);n.setXYZ(j,...a)
+ }
+ for(let j=0;j<=steps;j++){let i=start+j*(sides+1);join(i,i+sides)}
+ for(let i=0;i<=sides;i++)join(start+i,start+i+steps*(sides+1))
+ }
  }
  for(let a of Object.values(this.instances)){
  let g=shapes[a.g],n=a.col.length/3
@@ -168,6 +190,7 @@ export function clearGroup(o){o.traverse(a=>{if(a.userData.owned)a.geometry.disp
 // The hollow base is a quantised, watertight shell. Room reveals and the
 // rise of each covered stair share their vertices with the carved trunk.
 export function from64(data){
+ if(data instanceof Uint8Array)return data
  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(data)
  let str=atob(data),bytes=new Uint8Array(str.length)
  for(let k=0;k<str.length;k++)bytes[k]=str.charCodeAt(k)

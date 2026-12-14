@@ -43,6 +43,10 @@ const int W=320,H=176,D=192,N=W*H*D;
 struct RG{uint8_t r,g;};
 static RG* grove;
 static uint8_t* nearSurface;
+#elif defined(MARKET)
+const V org={697.52f,85.3f,-469.02f};
+const float step=.26f;
+const int W=96,H=40,D=232,N=W*H*D;
 #elif defined(LODGE)
 V org;
 const float step=.15f;
@@ -128,7 +132,7 @@ float trace(V p,V d,float limit,bool early=false){
  return limit;
 }
 bool active(V p){
-#ifdef LODGE
+#if defined(LODGE) || defined(MARKET)
  return true;
 #endif
  float x=fabsf(p.x),y=p.y,z=p.z;

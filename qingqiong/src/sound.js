@@ -31,6 +31,34 @@ export function ambience(){
  o.start(t);o.stop(t+duration+.01)
  }
  return {toggle(){ctx.resume();active=!active;out.gain.setTargetAtTime(active?.67:0,ctx.currentTime,.23);return active},
+ splash(pan,distance){
+ if(!active)return
+ let t=ctx.currentTime
+ let a=.37+.63/(1.+distance*.021)
+ const s=ctx.createBufferSource(),g=ctx.createGain(),p=ctx.createStereoPanner(),bp=ctx.createBiquadFilter()
+ s.buffer=noise;s.playbackRate.value=.89+.123*Math.random()
+ p.pan.value=pan;bp.type='bandpass';bp.frequency.setValueAtTime(2872,t);bp.frequency.exponentialRampToValueAtTime(639,t+.38)
+ bp.Q.value=.61
+ s.connect(bp).connect(g).connect(p).connect(out)
+ for(let [time,gain] of [[0,.0001],[.014,.229],[.157,.066],[.293,.038],[.488,.0001]])g.gain.exponentialRampToValueAtTime(a*gain,t+time)
+ s.start(t,Math.random()*3);s.stop(t+.536)
+ for(let i=0;i<17;i++){
+ let f=258+1061*Math.random()
+ tone(t+.057+Math.random()*.49,f,f*1.79,.073,.0144*a,pan+.117*Math.sin(2.4*i))
+ }
+ tone(t,207,89,.235,.065*a,pan)
+ },
+ dip(pan,d){
+ if(!active)return
+ let t=ctx.currentTime,vol=.041/(1+d*.267)
+ tone(t,318,1076,.086,vol,pan)
+ tone(t+.042,723,1270,.087,.51*vol,pan)
+ let s=ctx.createBufferSource(),g=ctx.createGain(),b=ctx.createBiquadFilter(),q=ctx.createStereoPanner()
+ q.pan.value=pan;s.buffer=noise;b.type='bandpass';b.frequency.value=3031
+ g.gain.setValueAtTime(vol*2.61,t)
+ g.gain.exponentialRampToValueAtTime(.00001,t+.198)
+ s.connect(b).connect(g).connect(q).connect(out);s.start(t,.9);s.stop(t+.199)
+ },
  step(tile,right,intensity){
  if(!active)return
  const time=ctx.currentTime,src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner()
@@ -49,10 +77,11 @@ export function ambience(){
  tick(moon,rain=0,wind=1,thunder=false,p=null){
  let t=ctx.currentTime
  if(!active)return
- let pool=p?Math.hypot(p.x+47,p.z-19,p.y+5):100
- let submerged=p&&p.y< -4.71&&pool<30
+ let pool=p?Math.min(Math.hypot(p.x+47,p.z-19,p.y+5),Math.hypot(p.x-61,p.z+19,p.y+5)):100
+ let submerged=p&&(p.y< -4.71&&pool<42||p.y< -9.06)
+ let waterfall=p?Math.min(Math.hypot(p.x+59,p.z-5,p.y+4),Math.hypot(p.x-58,p.z+25,p.y+4),Math.hypot(p.x-66.8,p.z+22.46,p.y+4),Math.hypot(p.x+1240,p.z+689,p.y+9)*.43):100
  rainfall.setTargetAtTime(rain*(submerged?.005:.146),t,.28)
- water.setTargetAtTime(.097*Math.max(0,1-pool/62),t,.361)
+ water.setTargetAtTime(submerged?.009:.077*Math.max(0,1-pool/62)+.273*Math.max(0,1-waterfall/69)**2,t,.361)
  gusts.setTargetAtTime(.047*Math.max(0,wind-.84),t,.691)
  deep.setTargetAtTime(submerged?.239:0,t,.337)
  if(thunder){

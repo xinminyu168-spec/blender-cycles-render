@@ -6,17 +6,31 @@ import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
-const lamps=process.argv[2]==='lodges',lighting=process.argv[2]==='bake'||lamps,paths=process.argv[2]==='paths'
+const trade=process.argv[2]==='trade',lamps=process.argv[2]==='lodges',lighting=process.argv[2]==='bake'||lamps||trade,paths=process.argv[2]==='paths'
 const dir=mkdtempSync(join(tmpdir(),'qingqiong-'))
 const runner=join(dir,'pass.mjs')
 const run=(bin,args)=>execFileSync(bin,args,{stdio:'inherit'})
 const temp=n=>join(dir,n)
 try{
  await build({absWorkingDir:process.cwd(),entryPoints:['art/'+(lighting?'probes':paths?'paths':'audit')+'.js'],bundle:true,platform:'node',format:'esm',outfile:runner})
- if(!lighting){
+ if(trade){
+ const compiler=process.env.CXX||'zig'
+ const exe=temp(process.platform==='win32'?'probes.exe':'probes')
+ const cc=/zig(\.exe)?$/i.test(compiler)?['c++','-nostdlib++']:process.platform==='win32'?[]:['-pthread']
+ run(compiler,[...cc,'-O3','-ffast-math','-DMARKET','art/probes.cpp','-o',exe])
+ run(process.execPath,['--max-old-space-size=4500',runner,temp('street.bin'),'trade'])
+ run(exe,[temp('street.bin'),temp('d0'),temp('d1'),'10'])
+ const [a,b]=[0,1].map(i=>readFileSync(temp('d'+i)))
+ if(a.length!==96*40*232*4||b.length!==a.length)throw Error('Invalid bazaar field')
+ const data=[]
+ for(let i=0;i<a.length;i+=384)data.push(a.subarray(i,i+384),b.subarray(i,i+384))
+ writeFileSync('assets/trade.bin.gz',gzipSync(Buffer.concat(data),{level:9}))
+ }else if(!lighting){
  run(process.execPath,['--max-old-space-size=5200',runner,...(paths?process.argv.slice(3):[])])
  if(!paths||!process.argv[3]){
  await build({absWorkingDir:process.cwd(),entryPoints:['art/itinerary.js'],bundle:true,platform:'node',format:'esm',outfile:runner})
+ run(process.execPath,[runner])
+ await build({absWorkingDir:process.cwd(),entryPoints:['art/ecology.js'],bundle:true,platform:'node',format:'esm',outfile:runner})
  run(process.execPath,[runner])
  }
  }

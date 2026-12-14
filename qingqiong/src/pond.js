@@ -1,6 +1,7 @@
 // The rain garden beneath the west street. Geometry and water share the same
 // bed elevation. A second camera measures the reflection, including live actors.
 import {T,V,Batch,Surface,shapes,sweep,up,mix,min,max,clamp,abs,hypot,PI,tau,ss,sin,cos,srand,rnd,rot,circle,pick,blend,tone,ns,fbm,hash,floor,exp} from './mesh.js'
+import {shoal} from './shoal.js'
 import {waterRange,inner,tide,ox,oz,isSubmerged} from './basin.js'
 import {floorY,ground,explorer} from './valley.js'
 import {limb,vine} from './tree.js'
@@ -24,36 +25,52 @@ function foliage(b,p,r,tint=0x8d9b3a){
 }
 function lotusShapes(){
  let g=new Surface()
- g.grid(16,3,(u,t)=>{
+ g.grid(40,5,(u,t)=>{
  let a=.16+u*(tau-.29),r=t*(1+.084*sin(3*a)+.033*cos(5*a))
- let v=circle(r,a,.07*t*t+.037*t*t*sin(4*a)-.038)
- let band=.77+.21*sin(12.0*a)**8
+ let v=circle(r,a,.069*t*t+.052*t*t*sin(4*a)+.014*t*t*t*cos(a*8.0)-.033-.016*cos(18*a)*t*(1-t))
+ let band=.84+.17*sin(9.0*a)**8
  g.add(v,tone(0xe7ffae,band*(.69+.4*t)),u,t)
  })
  shapes.lotus=g.build()
  let bud=new Surface()
  for(let i=0;i<18;i++){
- let a=i*2.4,r=1-.44*i/18
- bud.grid(3,4,(u,t)=>{
- let v=V((u-.5)*.59*sin(PI*t)**.63,.23*t+.18*t*t+.091*(2*u-1)**2+.047*sin(i*3.4),.031+.68*t+.07*sin(PI*t)).multiplyScalar(r)
+ let a=i*2.4,r=1-.341*i/18
+ bud.grid(6,8,(u,t)=>{
+ let v=V((u-.5)*.634*(max(0,sin(PI*t))**.72+.053),.171*t+.203*t*t+.137*(2*u-1)**2*sin(PI*t)+.04*sin(i*3.4)*t,.011+.68*t+.098*sin(PI*t)).multiplyScalar(r)
  v.applyAxisAngle(V(1,0,0),-.053*i);v.applyAxisAngle(up,a)
- let shade=blend(0xf4e3b1,0xff6797,t**2.33)
+ let shade=blend(0xfff3d9,0xff477f,t**2.06)
  bud.add(v,tone(shade,.72+.23*sin(u*PI)+.19*t),u,t)
+ })
+ }
+ // Dozens of pale stamens arch away from a flat seed head.
+ bud.grid(16,7,(u,t)=>{
+ let r=.104*min(1,t*2.4)*(.741+.37*t)*ss(1,.823,t)
+ bud.add(circle(r,u*tau,.208*t),tone(0xffc039,1.13-t*.17),u,2+t)
+ })
+ for(let i=0;i<33;i++){
+ let a=tau*i/33,r=.122+.042*sin(17.11*i),d=.192+.051*cos(i*3.723)
+ bud.grid(4,4,(u,t)=>{
+ let ring=t<.72?.007:t<1?.016:.001
+ bud.add(circle((.076+.924*t)*r,a,d*t).add(circle(ring,u*tau)),t>.62?0xffab14:0xffeb58,u,2+t)
  })
  }
  shapes.lotusFlower=bud.build()
 }
+const waterlilies=[]
 function bloom(b,x,z,size,blossom){
  let p=V(x,tide+.044,z),height=floorY(x,z)
  if(height>tide-.086)return
+ const pad={p:p.clone(),size}
+ waterlilies.push(pad)
  b.put('lotus','lily',p,size,pick([0x5f9439,0x6e9b43,0x888e37,0x539353]),rot(.016,rnd(0,tau),.047))
  let origin=V(x+.13,height-.17,z-.09)
  b.bar(origin,p,.012,0x668b42,'solid','thread')
  if(blossom){
  let v=off(p,size*.53,size*rnd(.38,1.12),-.42*size)
+ pad.flower=v.clone()
  b.bar(origin,v,.009,0x799843,'solid','thread')
  b.put('lotusFlower','petal',v,size*rnd(.67,1.07),0xffeee6,rot(.09,rnd(0,tau),.113))
- b.orb(off(v,0,.058,0),size*.12,0xffbf54,undefined,'lamp','blob')
+ pad.radius=size
  }
 }
 // A six-sided tea shelter. The swept ridge has separate tiles and bracket layers.
@@ -200,7 +217,10 @@ function cutwater(b){
  // Cords of the living buttress wrap the old boles at the waterline. Its
  // heels carry the stone beach. Each reed starts on the gravel, below water.
  srand(717817)
+ const shore=b
  for(let [x,z,r] of [[-81.4,36.37,8.37],[-87.25,12.1,7.67]]){
+ b=shore.layer('sentinel','水边板根')
+ b.group.userData.root=V(x,0,z)
  let arc=x< -38?-.22:2.74
  for(let j=0;j<11;j++){
  let s=arc+(j-5)*.237,angle=s+.12*cos(j)
@@ -288,26 +308,47 @@ function wildGarden(b){
 }
 function rainchute(b,x,z,width,y){
  // Acceleration from a sloping lip into the pool. The feed runs along the branch.
- let h=y-tide,curtain=b.surf('cascade')
+ let h=y-tide
  let feed=limb(b,[[x-5,-14,z-8,5.4],[x-7,y-15,z-8,4.07],[x-6,y-7,z-5,3.41],[x-4,y-3.44,z-4,3.17],[x,y-1.55,z-1.51,1.72],[x+.33,y-1.42,z+.45,1.17]],18,26,.21)
  for(let i=0;i<26;i++){
  let a=rnd(0,tau),q=feed[i].p.clone().add(circle(feed[i].r*.89,a,.32))
  plume(b,q,rnd(1.56,3.24),1.47,pick(leafs),1)
  if(i%3===1)vine(b,q,rnd(2.4,9.75),.057,1)
  }
- let reach=6.13
- for(let j=0;j<12;j++){
- let w=j===0?width:rnd(.094,.37)*width,u0=j===0?0:rnd(-width*.52,width*.52),alpha=rnd(.46,1.13)
- let r=j===0?reach:rnd(.87,1.19)*reach
- curtain.grid(j===0?12:3,21,(u,t)=>{
- let q=V(x+(u-.5)*w*(1+t*.56)+u0*(1+t*.44)+sin(18*t+u)*.076,y+.033-(h+.16)*t*t,z-.52+r*t+.19*sin((u+t)*10.1+j))
- curtain.add(q,tone(0x93bec9,alpha),u,t)
- })
+ const end=z-.27
+ // Small wet channels braided by the exposed roots above the lip.
+ let brook=b.surf('water')
+ brook.grid(23,13,(u,t)=>{
+ let x0=x+(u-.5)*width*(.83+.21*t)-3.7*(1-t)**1.8
+ let yy=y+.021+.81*(1-t)**1.31+.073*sin(17*u+4*t)+.011*cos(29*t+3*u)
+ brook.add(V(x0,yy,end-5.4*(1-t)),tone(0x33737d,.76+.33*ns(x0*3,t*6)),u,t)
+ },true)
+ for(let k=0;k<23;k++){
+ let t=k/22,p=V(x-4.33*(1-t)**1.72,y-.88+.72*(1-t),end-5.4*(1-t))
+ let shift=k%2?1:-1
+ let r=.64+.21*cos(k*2.1)
+ shoreRock(b,p,r+width*.26,r+.073,0x607367,k)
+ p.x+=shift*width*.633;p.y+=.576
+ shoreRock(b,p,r*.863,r*.972,0x70834f,k+1)
+ if(k%3===2){
+ plume(b,p,.94,.676,pick(leafs),1)
+ fern(b,p,.789,5)
+ vine(b,p,rnd(1.76,5.4),.041,1)
  }
- for(let i=0;i<92;i++){
- let a=V(x+rnd(-2.76,2.76),tide+rnd(-.14,.03),z+reach+rnd(-1.76,.7))
- b.orb(a,[rnd(.16,.83),rnd(.111,.41),rnd(.34,1.23)],0xb5d9e8,undefined,'fall','pebble')
- if(i%3===0)b.glow(off(a,0,.344,0),rnd(1.02,3.46),0xa7eced,.29)
+ }
+ for(let s of lr)for(let j=0;j<7;j++){
+ let p=V(x+s*(width*.562+1.72+.61*cos(j)),tide-.169+.28*sin(2.13*j),z+6.13+.92*(j-2))
+ let r=.43+.194*cos(.742*j)
+ shoreRock(b,p,r*1.613,r,0x70756c,j)
+ let bed=floorY(p.x,p.z)
+ let levels=Math.ceil((p.y-bed)/.783)
+ for(let k=0;k<levels;k++){
+ let y=p.y-.731-.826*k
+ let q=off(p,.152*sin(2.21*j+k)+.094*k*s,y-p.y,.146*cos(k*j))
+ let w=.481+r*(1.33+k*.45)
+ b.put('stone'+(k+j)%4,'rock',q,[w,.725+.073*k,w*.87],k?0x626a53:0x646659,rot(.149,k*1.074,.136))
+ }
+ if(j%3)foliage(b,off(p,0,.122,0),.76)
  }
 }
 function bank(b){
@@ -357,6 +398,17 @@ function koi(){
  })
  for(let s of lr){
  let side=s*.108
+ // The iris, pupil, and dark rim of the gill plate share skin deformation.
+ f.grid(16,10,(u,v)=>{
+ const a=u*tau,theta=PI*v
+ let p=V(s*(.107+.021*cos(theta)),.059+.026*cos(a)*sin(theta),.358+.026*sin(a)*sin(theta))
+ f.add(p,0xfff7d1,-1,v)
+ })
+ f.grid(13,3,(u,v)=>{
+ let a=u*PI*.89+.21,t=.713-.058*sin(a)+.018*v
+ let r=(.106+.051*t)*Math.pow(sin(PI*t),.66)*(.611+.597*t)+.018*(1-t)+.029*t+.007
+ f.add(V(s*sin(a)*r,.018+cos(a)*r*1.12+.024*sin(t*PI)-.026*t,-.358+.818*t),0xa2865c,-2,v)
+ })
  for(let k of [0,1]){
  f.grid(7,5,(u,v)=>{
  let p=V(s*(k?.082+.15*v:.083+.116*v),-.02-.084*v-.019*sin(PI*u)*cos(v*3), (k?.19:-.075)+.091*u-.174*v-.04*sin(v*PI))
@@ -381,58 +433,81 @@ function fauna(app){
  let t=tau*(j/49)+.084*sin(j*1.55)
  let c=pick([0xe24512,0xf4a316,0xd95213,0xecc03b,0xf8d8aa,0xb3270c,0xff8927])
  fish.put('fish','fish',V(),s,c)
- for(let u of lr)fish.orb(V(),.018*s,0x151010,undefined,'solid','pebble')
+ 
  animals.push({s,t,r,sign:j%5===0?-1:1,depth:j<12?.32+rnd(0,.22):rnd(.47,2.76),speed:rnd(.67,1.71)})
  }
- let group=fish.finish(),[body,eyes]=group.children
- for(let g of group.children)g.frustumCulled=false
- let m=new T.Matrix4(),m2=new T.Matrix4(),q=new T.Quaternion(),scale=V()
- const point=(j,time)=>{
- let {s,t,r,sign,depth,speed}=animals[j]
- let a=t+sign*time*speed/r+.071*sin(time*.64+t*3.7)
- let radius=r+.52*sin(.51*time+j)
- let x=-49+radius*1.09*cos(a),z=32+radius*.831*sin(a)+.856*cos(a*2.61)
- let touch=app.u.impulse.value
- let dt=time-touch.z
- if(dt>0&&dt<5){
- let dx=x-touch.x,dz=z-touch.y,d=hypot(dx,dz),k=exp(-d*.55)*sin(PI*dt/5)*2.76/(d+.68)
- x+=dx*k;z+=dz*k
- }
- let y=tide-depth+.154*sin(.69*time+t*4.13)
- return V(x,y,z)
- }
- function update(time,pos){
- group.visible=hypot(pos.x-ox,pos.z-oz)<177&&pos.y<121
- if(!group.visible)return
- for(let j=0;j<animals.length;j++){
- let p=point(j,time),d=point(j,time+.092).sub(p).normalize(),s=animals[j].s
- q.setFromUnitVectors(V(0,0,1),d)
- q.copy(rot(-Math.asin(clamp(d.y,-1,1)),Math.atan2(d.x,d.z),0))
- scale.setScalar(s);m.compose(p,q,scale);body.setMatrixAt(j,m)
- for(let k=0;k<2;k++){
- m2.makeScale(.021,.021,.02).setPosition((k?1:-1)*.089,.055,.364)
- eyes.setMatrixAt(j*2+k,m2.premultiply(m))
- }
- if(j<6){
- let a=app.u.rings.value[j],dt=time-a.z
- if(dt>2.08+.31*j||a.z<0)a.set(p.x,p.z,time,clamp(s,.27,1.61))
- }
- }
- body.instanceMatrix.needsUpdate=eyes.instanceMatrix.needsUpdate=true
- }
- return update
+ return shoal(app,animals,fish.finish())
 }
 export function fen(app){
  srand(937303)
  const b=new Batch(app.scene,app.material,'听雨潭')
- lotusShapes();islet(b);bank(b)
+ waterlilies.length=0
+ app.waterlilies=waterlilies;lotusShapes();islet(b);bank(b)
  rainchute(b,-57,0,2.64,26.4)
  rainchute(b,-62,-1,1.36,23.13)
  cutwater(b)
  wildGarden(b)
+ // The windward margin of the lily bed. A broad leaf kept clear of
+ // the flowers makes a landing site for an amphibian.
+ srand(42403)
+ for(let [x,z,s,c] of [[-52.908,38.459,.349,0],[-53.137,37.805,.248,0],[-52.613,38.29,.16,0],[-52.469,38.624,.182,0],[-52.183,38.559,.138,0],[-53.375,38.311,.168,1],[-52.659,37.948,.181,1]])bloom(b,x,z,s,c)
+ const count=waterlilies.length
+ eastHollow(b)
+ waterlilies.length=count
  const pond=b.finish(),tick=fauna(app)
+ app.lilyBed=pond
  return (time,pos)=>{
  pond.visible=hypot(pos.x-ox,pos.z-oz)<342&&pos.y<325
  tick(time,pos)
+ }
+}
+
+// A smaller pool below the split eastern lintel. Exposed gravel is bare
+// downstream of the jets, with reeds in slow water on the opposite bank.
+function eastHollow(b){
+ srand(66341)
+ for(let j=0;j<294;j++){
+ let a=j*2.3999,r=.913+.18*ns(.47*cos(a)*13,5*sin(a))+.17*hash(j,519)
+ let x=61+22.5*r*cos(a),z=-19+26*r*sin(a),q=ground(x,z,-.211)
+ let s=rnd(.389,1.861)*(.871+.353*sin(a*7))
+ if(hypot(x-57,z+24.81)<4.8||hypot(x-66.8,z+22.46)<2.07)continue
+ shoreRock(b,q,s*1.486,s*rnd(.29,1.109),pick([0x878476,0x7b7762,0x76775c,0x8f9b72]),j)
+ if(q.y>tide-.682){
+ let p=off(q,.19,s*.653,-.138)
+ if(j%3===0)foliage(b,p,.263+s*.936)
+ if(j%3===1)plume(b,p,s*1.379,s*.947,pick(leafs),0)
+ if(j%18===0)sapling(b,q,rnd(3.29,7.88),0x7fa450,1)
+ }
+ if(q.y<tide+.067&&q.y>tide-2.02&&z>-21)for(let k=0;k<4;k++){
+ let p=q.clone().add(circle(rnd(.077,.99),k*2.409))
+ p.y=floorY(p.x,p.z)
+ reed(b,p,rnd(.48,1.67))
+ }
+ }
+ for(let k=0;k<27;k++){
+ let a=.147+k*.103,r=rnd(.576,.84),x=61+22*r*cos(a),z=-19+26*r*sin(a)
+ for(let i=0;i<11;i++){
+ let p=circle(rnd(.146,1.514),2.399*i)
+ bloom(b,x+p.x,z+p.z,rnd(.19,.462),i===2||i===4)
+ }
+ }
+ for(let [x,z,w] of [[57,-24.81,2.67],[66.8,-22.46,1.64]]){
+ for(let i=0;i<117;i++){
+ let a=2.4*i,r=w*rnd(.16,2.281)
+ let p=ground(x+r*cos(a),z+.44*r*sin(a),.011)
+ let s=rnd(.09,.476)
+ shoreRock(b,p,s,s*rnd(.23,.73),0x6d7981,i)
+ }
+ }
+ // A dead branch extends beyond the waterline. Smaller leaves survive
+ // only on the clinging vine which hangs from its crooked fork.
+ let q=ground(46.11,-5.7,-1.29)
+ let path=limb(b,[[...q,1.42],[46.83,-1.26,-6.95,.981],[50.9,.423,-9.884,.518],[54.418,-.071,-11.344,.241],[58.21,1.367,-12.116,.024]],12,21,.27)
+ for(let i of [3,5,7,9,12,15,17]){
+ let p=path[i].p,tip=p.clone().add(circle(rnd(1.39,3.17),2.4*i,rnd(.641,1.98)))
+ let joint=p.clone().lerp(tip,.6);joint.y-=.23
+ limb(b,[[...p,.217],[...joint,.115],[...tip,.024]],7,8,.21)
+ if(i<14)plume(b,tip,2.148,2.114,0x6d8a3e,1)
+ if(i%3)creeper(b,p,rnd(.931,2.661),.427,0x6e8b45)
  }
 }

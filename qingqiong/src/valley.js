@@ -47,16 +47,22 @@ export function terrain(b,fn,x0,z0,x1,z1,n,m=n,k=1){
 function rock(b,p,r,col=0x9ba26b){
  b.put('stone'+Math.floor(rnd(0,4)),'rock',p,[r,r*rnd(.44,1.1),r*rnd(.68,1.6)],tone(col,rnd(.65,1.13)),rot(rnd(-.3,.3),rnd(0,tau),rnd(-.34,.34)))
 }
-export function curtain(b,x,z,y,base,w){
- let surf=b.surf('fall')
- for(let j=0;j<9;j++){
- let t=x+rnd(-w,w),width=rnd(.03,.28)*w,depth=z+rnd(-1,1)
- surf.grid(3,15,(u,v)=>{
- let px=t+(u-.5)*width*(.5+v)
- surf.add(V(px,mix(y,base,v),depth+Math.sqrt(v)*3+.13*sin(u*3+v*13)),tone(0x9fc6ca,rnd(.61,1.08)),u,v*6)
- })
+function curtain(b,x,z,y,base,w){
+ // Channel at the eastern grove. The jet is rendered with the same
+ // time-of-flight model as the larger falls, in torrent.js.
+ for(let s of [-1,1]){
+ let path=[[x-3,y-.32,z-8,1.134],[x+s*w,y-.114,z-4,.837],[x+s*w,y-.22,z-.31,.451]]
+ limb(b,path,9,13,.22)
+ for(let j=0;j<5;j++){
+ let q=V(x+w*s+.42*sin(j),y-.27,z-3.74+.713*j)
+ rock(b,q,.72);plume(b,q,.93,.736,0x6c8938,0)
  }
- for(let i=0;i<18;i++)b.glow([x+rnd(-w,w),base+rnd(0,1.61),z+3.72],rnd(2,9),0xa2cfd2,.24)
+ }
+ let vein=b.surf('water')
+ vein.grid(14,12,(u,t)=>{
+ let p=V(x+w*1.61*(u-.5)-3.*(1.-t)**2,y+.36*(1-t)+.04*sin(11*u),z-.202-7*(1-t))
+ vein.add(p,0x4a7681,u,t)
+ },true)
 }
 export function bigtree(b,x,z,h,r,base=-7,quality=1){
  b=b.surround(x,z)
@@ -235,8 +241,8 @@ export function valley(b,regional=false){
  }
  // Rain channels in the west feed the pool instead of terminating mid-air.
  if(s>0)for(let j=0;j<2;j++){
- let x=57+j*15,z=-29-j*11
- let ht=48+12*j
+ let x=57+j*9.8,z=-29+j*1.6
+ let ht=48-8.18*j
  curtain(b,x,z,ht,-7,j===0?1.51:.91)
  limb(b,[[x+8,-13,z-11,9],[x+6,ht-23,z-9,6.5],[x,ht-4,z-6,5.4],[x-6,ht+6,z-12,2.32]])
  plume(b,V(x,ht,z-4),11,5.8,0x607e31,1)

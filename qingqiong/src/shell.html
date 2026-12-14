@@ -103,6 +103,30 @@
  <div class="head"><small>焰穹纪　 /　 苍穹林海</small><button id="dismiss" title="关闭" data-icon="close"></button></div>
  <h2></h2><div id="panel"></div>
 </div></dialog>
-<div id="loader"><svg class="seal"><use href="#seal"/></svg><h2>%TITLE%</h2><div class="line"></div><p id="progress">正在唤醒林海</p></div>
-<script>window.addEventListener('error',function(e){if(e.target.tagName==='SCRIPT')document.getElementById('progress').textContent='场景文件载入失败，请刷新或解压完整目录后打开。'},true)</script>
+<div id="loader" style="--cover:url('%COVER%')"><div class="opening">
+ <svg class="seal"><use href="#seal"/></svg>
+ <div class="byline">焰 穹 纪</div>
+ <h2>%TITLE%</h2>
+ <div class="line"><i></i></div><p id="progress" role="status">正在载入林海</p>
+ <small id="counts"></small>
+ <button type="button" id="retry" hidden>重新加载</button>
+</div></div>
+<script>
+window.stage=function(msg,value,numbers){
+ const node=document.getElementById('loader')
+ if(node.dataset.error||node.hidden)return
+ document.getElementById('progress').textContent=msg
+ document.getElementById('counts').textContent=numbers||''
+ node.style.setProperty('--loaded',value+'%')
+}
+window.bootError=function(msg){
+ const p=document.getElementById('loader')
+ p.dataset.error='1'
+ document.getElementById('progress').textContent=msg
+ document.getElementById('counts').textContent=''
+ document.getElementById('retry').hidden=false
+}
+document.getElementById('retry').onclick=function(){location.reload()}
+</script>
+<script>window.addEventListener('error',function(e){if(e.target.tagName==='SCRIPT')window.bootError('场景文件载入失败，请检查网络或解压完整目录后打开。')},true)</script>
 <script src="pack.js"></script><script src="fields.js"></script><script src="play.js"></script></body></html>

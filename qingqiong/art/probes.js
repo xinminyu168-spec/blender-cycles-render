@@ -5,16 +5,21 @@ import fs from 'node:fs'
 import {T,Batch,V,shapes,heartwood,animal} from '../src/mesh.js'
 import {heart} from '../src/heart.js'
 import {hero} from '../src/tree.js'
-const outdoors=process.argv[3]==='sky'
+import {towns,market} from '../src/district.js'
+const outdoors=process.argv[3]==='sky',trade=process.argv[3]==='trade'
 import {natureShapes} from '../src/leaf.js'
 const scene=new T.Scene()
 for(let id of ['heartwood','stag','pard'])await (id==='heartwood'?heartwood:animal)(fs.readFileSync('assets/'+id+'.bin.gz').toString('base64'),id)
 natureShapes()
 const mats={}
 const b=new Batch(scene,k=>mats[k]??=Object.assign(new T.MeshBasicMaterial(),{name:k}),'hall')
-if(outdoors)hero(b);else heart(b);b.finish()
+if(trade){
+ const layout=towns(new Batch(new T.Scene(),null,'layout'))
+ market(b,layout)
+}else if(outdoors)hero(b);else heart(b)
+b.finish()
 const tris=[],lights=[],p=[],m=new T.Matrix4()
-const box=outdoors?new T.Box3(V(-84,-12,-26),V(84,82,77)):new T.Box3(V(-10.4,4.98,10.79),V(10.4,29.1,56.52))
+const box=trade?new T.Box3(V(691,78,-477),V(728,102,-399)):outdoors?new T.Box3(V(-84,-12,-26),V(84,82,77)):new T.Box3(V(-10.4,4.98,10.79),V(10.4,29.1,56.52))
 let cnt={}
 scene.traverse(o=>{
  if(o.isPoints){
@@ -31,7 +36,9 @@ scene.traverse(o=>{
  if(!o.isMesh||['leaf','grass','spray','leaves','lamp','lit','spirit','glow','blossom','weave','moonbud'].includes(o.material.name))return
  let g=o.geometry,attr=g.attributes.position,idx=g.index?.array
  const triangle=(a,b,c)=>{
- if(outdoors){
+ if(trade){
+ if(Math.max(a.y,b.y,c.y)<77.8||Math.min(a.y,b.y,c.y)>103||Math.max(a.x,b.x,c.x)<690||Math.min(a.x,b.x,c.x)>729||Math.max(a.z,b.z,c.z)<-478||Math.min(a.z,b.z,c.z)>-398)return
+ }else if(outdoors){
  if(Math.max(a.y,b.y,c.y)<-10||Math.min(a.y,b.y,c.y)>89||Math.max(a.x,b.x,c.x)<-93||Math.min(a.x,b.x,c.x)>93||Math.max(a.z,b.z,c.z)<-33||Math.min(a.z,b.z,c.z)>84)return
  }else if(Math.max(a.y,b.y,c.y)<4.95||Math.min(a.y,b.y,c.y)>29.3||Math.max(a.x,b.x,c.x)<-10.57||Math.min(a.x,b.x,c.x)>10.57||Math.max(a.z,b.z,c.z)<10.62||Math.min(a.z,b.z,c.z)>56.73)return
  tris.push(...a,...b,...c)

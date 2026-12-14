@@ -14,6 +14,13 @@
 - M 选择观景点或在林海地图上落点，方向键切换，空格巡游，N 切换昼夜，H 隐藏界面，F 全屏，R 回起点。右上角可开启林间声景或保存纯场景截图。
 - 默认显示三维实景。高清原画使用委托人补发的 6752 × 2880 原始 JPEG，按需载入，未经缩小或二次压缩。滚轮、双击或双指放大，1 : 1 按物理像素查看。独立原画用于美术对照。
 
+## 先看这几处
+
+- 在青穹殿按 G，从侧上方看两道住宅枝汇进同一圈树干。点「俯视」，再点「隐冠」，可以检查背面的连通和环枝下的步道。按 C 可对照委托人提供的原画。
+- 按 M 到「听雨潭」「荷间微雨」或「双涧落珠」。在荷叶旁连续点水，波纹互相叠加，鱼群散开再聚拢，树蛙受到惊扰会跃入水中。燕子掠水也会惊动鱼与水黾。开启声音可听见方向和远近的变化。
+- 到「林径鹿影」可以观察跟在母鹿身边的幼鹿。到「鹿鸣坡」可以看叶蝶停在角上，鹿和豹会随它转头。昼夜切换后可看萤灯蛾活动。
+- 进入苍穹林海后按 M，在「藤城夜市」看摊主与过客，把视角移到「萤灯巷」可沿吊桥飞入住宅街。前往「垂天瀑」看多级岩台和吊桥，按 Q 潜入潭中。「云上青穹」可以看高空云海。
+
 ## 尺度和方法
 
 世界单位为米，Y 向上。初始视点在 (0, 1.82, 132)，朝向负 Z，仰角为 atan(0.244)，以首张 1280 × 546 参考图估算焦距 795 像素。以 3 米为建筑层高，屋架、飞檐、架空平台另计。四座主要房间与三条上行阶道在同一块树体中开凿，东侧根部另设小屋。台基间保留厚木、屋架与楼梯。水平剖面沿真实网格求交。外部有 11 处主要悬居与桥亭。单张参考图没有标定数据，树背、隐藏地形和尺寸均为推断。自由飞行可以穿过建筑和枝叶。步行仅覆盖正面林间路、树腹建筑、药圃、东根小筑和东西悬街的连通步道，身高、障碍物和踏步按采样数据约束。活动角色与软物件采用动画和局部避让。
@@ -26,22 +33,34 @@
 
 苍穹林海沿东西 4,000 米、南北 2,500 米铺开，水平投影 10 平方千米。以青穹为原点，−Z 指向北。三千丈按约一万米推演。林海用分块地形、程序植被与多级细节表现远景。夜市、月语花海、垂天瀑、枯黄林带和忘语之根等的确切位置与可见细节按设定演绎。外围房屋、树木的几何与室内细节少于青穹殿。
 
+## 水、气象与生物
+
+视角变化时重新计算倒影。水下用折射、吸收、全反射的临界角和焦散近似。听雨潭单独维护 400 × 480 的湿区波场，空间步距 18 厘米，固定步长 1/36 秒。岸线、深度、风雨、鱼尾、水上昆虫和点击都会影响波面。其他水域保留解析涟漪和落水扰动。流束沿三维弧线按重力下落，水柱、翻涌的白沫、空气里的飞沫、反射和水下气泡共用落点。瀑布是程序化视觉模拟，未做全流域流量守恒计算。
+
+锦鲤保留每条鱼的位置、速度、转向、进食和受惊状态。飞禽按曲线转弯，部分鸟类低飞时与水面、鱼群联动。蝴蝶和蜻蜓有不同的翅膀、飞行与停栖状态。树蛙用 Blender 网格结合顶点姿态动画。青鬃鹿母子的四蹄分开采样地面，幼鹿的步频、转身和警觉状态与母鹿有关。林间生物仅在局部模拟，在自由飞行中仍可能见到枝叶交叠或脚步滑动。高空用分层云体沿视线采样，地面用光束、低雾、雨雪及地表湿度表现天气。
+
 ## 树腹与悬街
 
 `art/chambers.json` 记录室内净宽、楼板高度、入口与阶梯的配合尺寸。`art/heartwood.py` 对树身和根脊求并，再减去房间、阶井、露台与连通廊。生成体以 16 位坐标压缩存放。运行环境需要 Python、NumPy、SciPy、scikit-image 及 fast-simplification。执行 `python art/heartwood.py .1625 128360` 可以重建网格。`src/heart.js` 与 `src/joinery.js` 负责同坐标系内的踏步、四层开口、弧形露台和屋面。`src/dwell.js` 生成抱箍与悬屋，`src/section.js` 负责水平剖切。正面可见位置尽量依据透视拟合，入口后的动线和背面空间属于创作性补全。
 
+母树外环沿一条闭合的三维样条生成，取 28 个控制点，环枝中心线约 461.92 米。这一形状是依据两侧可见的弧线推断的。藤城扩展区有 85 个双层环街住区、2,040 间外观树屋，103 条跨树通道与夜市相连。跨树通道水平投影总长约 5.39 公里。近处加载缆绳、绑扎、花箱和居民。外围住宅仅供外观浏览，步行寻路仍以青穹殿为中心。
+
 ## 开发
 
-Node 24 与 pnpm 11。执行 `pnpm install --frozen-lockfile` 和 `node build.mjs`，启动静态服务器或直接打开页面。交付包含预编译包 `play.js`、离线资源包 `pack.js`、`fields.js` 与全部必要资源。浏览器用 DecompressionStream 解码量化顶点包。场景使用曲线放样、实例化、分层叶簇、体积光采样、景深、遮蔽与泛光。
+Node 24 与 pnpm 11。执行 `pnpm install --frozen-lockfile` 和 `node build.mjs`，启动静态服务器或直接打开页面。交付包含预编译包 `play.js`、离线资源包 `pack.js`、`fields.js`、林海专用的 `street.js` 与全部必要资源。浏览器用 DecompressionStream 解码量化顶点包。场景使用曲线放样、实例化、分层叶簇、体积光采样、景深、遮蔽与泛光。
 
-- Blender 5.3 可以在后台分别运行 `art/sculpt.py`、`art/watcher.py`、`art/wayfarers.py`，重新生成动物与行旅角色网格。共享工具位于 `art/forms.py`。
+- Blender 5.3 可以在后台分别运行 `art/sculpt.py`、`art/watcher.py`、`art/wayfarers.py`、`art/hyla.py`，重新生成动物与行旅角色网格。共享工具位于 `art/forms.py`。
 - 运行 `pnpm test` 会在内存构建与网页一致的静态模型，再对廊桥、石阶、门口、露台和室内动线检查支承面与净空，并核对 11 座悬居的几何吊点。测试为离散采样，忽略柔性叶片、布幔和活动角色。支点包围的是平台几何中心，未计算实际重心。
 - `pnpm paths` 用间距 8 厘米的多层采样网格测试楼板、墙、梯、支柱与栏杆，保存从入口可到达的区域。网页使用 A* 寻路，按通路宽度平滑局部路线。建筑与静态障碍修改后需要重新生成。`pnpm test` 还会依次走过 11 个目的地，检查从发布包中解码的路线是否经过全部 17 段悬桥和 11 座主悬屋。
 - `pnpm bake` 使用本机 Zig C++ 或环境变量 CXX 指定的编译器重建光照。脚本建立场景三角网和光源列表，按 BVH 遮挡计算室内灯光、一次漫反射以及室外遮蔽，输出四份压缩体素场，包括三座大悬屋和东根小筑各自的灯火遮挡与反射。最终使用 `node build.mjs` 打包。光场静态采样配合实时日照、近景阴影、水面反射和天气效果，有效范围以主殿和悬街为中心。降水由俯视深度图约束。建筑大改后需要重新烘焙。
+
+- 运行 `node art/tools.mjs trade` 单独烘焙夜市摊位的照明。运行 `pnpm test` 还会核对环枝闭合、绕行圈数、藤城连通分量、桥头占用和 11 道最终落水位置的水下地形。
+- `node host.mjs <路径>` 生成分段加载版本，适合支持 HTTPS 的静态站点。离线版保留内嵌几何和纹理。程序不要求第三方网络字体或远程三维库。
 
 ## 资源与技术参考
 
 - [Three.js](https://threejs.org/) r180，许可见 THREE-LICENSE.txt。构建器 [esbuild](https://esbuild.github.io/)。
 - [Poly Haven CC0](https://polyhaven.com/license) 的 [Bark Brown 02](https://polyhaven.com/a/bark_brown_02)、[Forest Ground 04](https://polyhaven.com/a/forest_ground_04)、[Mossy Rock](https://polyhaven.com/a/mossy_rock)、[Rough Wood](https://polyhaven.com/a/rough_wood)。另外使用 [Moss Wood](https://polyhaven.com/a/moss_wood)、[Wood Planks](https://polyhaven.com/a/wood_planks) 和 [Grey Roof Tiles 02](https://polyhaven.com/a/grey_roof_tiles_02)。包中也含 [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone) 备选材质。
 - 参考 [SpeedTree 叶簇](https://docs.unity.com/en-us/speedtree-modeler/10/clusters)、[实时体积光](https://cg.iit.bme.hu/~szirmay/lightshaft.pdf)、[树上悬挂结构示意](https://patents.google.com/patent/US20050269158A1/en) 和 [NVIDIA 大地形分级渲染](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry) 的方法。场景生成、着色器、控制及音效代码为本项目编写。
+- 水体的多尺度法线和水下投光参考 [NVIDIA 水面建模](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) 与 [焦散渲染](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics)。飞瀑运动参考[瀑布动画研究](https://www.jstage.jst.go.jp/article/wiieej/13.05/0/13.05_33/_article/-char/en)，鱼群邻域转向参考 [Craig Reynolds 的群体行为模型](https://www.red3d.com/cwr/boids/)。
 - 《焰穹纪》设定与原图由委托人提供。未上传原始设定集。上述第三方开源许可不适用于委托素材。
